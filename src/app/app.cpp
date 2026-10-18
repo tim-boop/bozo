@@ -1,0 +1,259 @@
+#include "app/app.h"
+
+#include <Arduino.h>
+#include <esp_task_wdt.h>
+
+#include "app/nav.h"
+#include "app/panel.h"
+#include "app/power.h"
+#include "app/power_ledger.h"
+#include "app/view.h"
+#include "data/ble_source.h"
+#include "data/registry.h"
+#include "data/source.h"
+#include "input/buttons.h"
+#include "model/date.h"
+#include "model/event.h"
+#include "platform/audio.h"
+#include "platform/battery.h"
+#include "platform/ble.h"
+#include "platform/clock.h"
+#include "platform/hal.h"
+#include "platform/led.h"
+#include "platform/persist.h"
+#include "platform/power.h"
+#include "platform/sleep.h"
+
+namespace app {
+
+namespace {
+
+NavState g_nav;
+
+// Ignore nav intents briefly after a button wake; auto-expires.
+constexpr uint32_t kWakeSwallowMs = 700;
+uint32_t g_ignore_intents_until_ms = 0;
+
+constexpr uint32_t kPanelReadyMs = 1500;
+constexpr int kPanelAttempts = 3;
+
+// Short by design: an error retry, not a heartbeat (hazards.md #13).
+constexpr uint32_t kPanelFaultSleepSec = 60;
+
+// Never call hal_init() on an unresponsive panel (hazards.md #2); a dead panel
+// is deep-slept to retry, not initialised.
+void bring_up_panel() {
+  bool ready = platform::hal_panel_wait_ready(kPanelReadyMs);
+  for (int attempt = 1; !ready && attempt <= kPanelAttempts; ++attempt) {
+    Serial.printf("[panel] BUSY never went idle (attempt %d/%d)\n", attempt,
+                  kPanelAttempts);
+    platform::power_note_panel_fault();
+    // No rail cycle: the rail stays powered through sleep, and cycling a live
+    // panel over a possibly-broken I2C bus can make things worse.
+    ready = platform::hal_panel_wait_ready(kPanelReadyMs);
+  }
+
+  if (!ready) {
+    Serial.printf(
+        "[panel] UNRESPONSIVE after %d attempts - NOT initialising the "
+        "display (the vendored BUSY wait would hang forever). Deep "
+        "sleeping %us to retry.\n",
+        kPanelAttempts, (unsigned)kPanelFaultSleepSec);
+    Serial.flush();
+    delay(50);
+    platform::sleep_enter_deep(kPanelFaultSleepSec); // never returns
+  }
+
+  if (platform::power_panel_faulted()) {
+    Serial.println(
+        "[panel] came up only after a retry - worth watching, though the "
+        "panel rail is powered through sleep regardless");
+  }
+  platform::hal_init();
+}
+
+// Armed at end of begin() so bring-up can't trip it; 30s because panel writes
+// exceed the core's 5s default, with idle starvation expected (mask = 0).
+constexpr uint32_t kWdtTimeoutMs = 30000;
+
+void watchdog_arm() {
+  esp_task_wdt_config_t cfg = {};
+  cfg.timeout_ms = kWdtTimeoutMs;
+  cfg.idle_core_mask = 0;
+  cfg.trigger_panic = true;
+  const esp_err_t err = esp_task_wdt_reconfigure(&cfg);
+  if (err != ESP_OK) {
+    Serial.printf("[wdt] reconfigure failed (%d) - loop watchdog NOT armed\n",
+                  err);
+    return;
+  }
+  if (esp_task_wdt_add(nullptr) != ESP_OK) {
+    Serial.println("[wdt] could not subscribe the loop task");
+    return;
+  }
+  Serial.printf("[wdt] loop watchdog armed at %ums\n", (unsigned)kWdtTimeoutMs);
+}
+
+} // namespace
+
+void begin() {
+  // Must precede hal_init(): power_init() raises the panel rails, and the
+  // vendored driver's BUSY wait has no timeout, so the wrong order hangs.
+  if (!platform::power_init()) {
+    Serial.println(
+        "[power] RAIL BRING-UP FAILED (TCA9554 over I2C) - the panel and "
+        "audio rails may be unpowered");
+  }
+
+#ifdef CAL_RAIL_PROBE
+  // Bench experiment; blocks ~50s. See platform/power.h.
+  platform::power_rail_probe();
+#endif
+
+  bring_up_panel();
+
+  // Best-effort; must not block the display.
+  platform::audio_init();
+
+  // After audio: the LED shares the TCA9554 expander with it.
+  platform::led_init();
+  platform::battery_init();
+
+  data::registry_init();
+  input::buttons_init();
+
+  const platform::WakeCause cause = platform::sleep_wake_cause();
+
+  // A true power-off resets the internal RTC; restore the last synced epoch from
+  // flash so the first paint shows the right day - the phone corrects it later.
+  uint32_t saved_epoch = 0;
+  if (platform::clock_epoch() == 0 &&
+      platform::persist_load_clock(&saved_epoch)) {
+    platform::clock_adopt_epoch(saved_epoch);
+    Serial.printf("[clock] restored epoch %lu from flash\n",
+                  (unsigned long)saved_epoch);
+  }
+
+  // Before BLE/first paint so boot's own cost is measured; the only window into
+  // sleep behaviour on a board with no serial.
+  ledger_begin(cause);
+
+  g_nav = nav_init(platform::clock_now().date);
+  g_nav.pairing_open = (data::ble_source_phone_name() == nullptr);
+  view_apply_pairing_open(g_nav);
+  // A deep-sleep wake is a fresh boot, so without this we'd revert to calendar
+  // 1; clamp since a reflash can shrink source_count() under the saved index.
+  const uint8_t saved_cal = platform::persist_active_cal();
+  if (saved_cal < data::source_count())
+    g_nav.source_index = (int)saved_cal;
+
+  power_boot_reading(cause); // may power_shutdown() on a dead cell
+
+  // Button wake on battery: cache-only fast path (no radio). Cold boot / a wake
+  // with no usable cached today / plugged-in: full bring-up.
+  bool rendered = false;
+  if (cause == platform::WakeCause::Button && !power_on_usb()) {
+    rendered = view_render_from_cache(g_nav);
+    // Seed the live cache from persisted today +/-1 so paging to them is an
+    // instant cache hit.
+    if (rendered) {
+      if (data::CalendarSource *src =
+              data::source_at((size_t)g_nav.source_index)) {
+        model::EventList tmp;
+        for (int off = -1; off <= 1; ++off) {
+          const model::Date d = model::date_add_days(g_nav.day, off);
+          if (platform::persist_load_offline_day((uint8_t)g_nav.source_index, d,
+                                                 tmp)) {
+            src->seed(d, tmp);
+          }
+        }
+      }
+    }
+  }
+  if (!rendered) {
+    // Days from NVS, clock from phone: immediate paint, no boot SYNC flash.
+    view_render_sync_blocking(g_nav);
+  }
+
+  // Background fetch keeps paging non-blocking; prefill on USB only - warming
+  // days nobody asked for drains the battery and blocks deep sleep.
+  data::source_at((size_t)g_nav.source_index)->start(power_on_usb());
+  view_set_async(true);
+
+  // Discard the wake press before tick() polls, or its release reads as a tap;
+  // the window is only a backstop. PowerOff stays reachable by design.
+  if (cause == platform::WakeCause::Button) {
+    input::buttons_reset();
+    g_ignore_intents_until_ms = millis() + kWakeSwallowMs;
+  }
+
+  power_note_activity();
+
+  ledger_report("boot");
+
+  // Everything slow is behind us; a stall from here is a fault.
+  watchdog_arm();
+}
+
+void tick() {
+  esp_task_wdt_reset();
+  input::buttons_poll();
+
+  const int prev_source = g_nav.source_index;
+  bool changed = false;
+  input::Intent it;
+  while (input::buttons_next(&it)) {
+    // PowerOff is not a nav step - intercept it before the pure state machine
+    // (and never swallow it - it's a deliberate long hold, not the wake press).
+    if (it == input::Intent::PowerOff) {
+      power_shutdown("OFF");
+      return; // on battery we never get here; on USB just stop this tick
+    }
+    if (millis() < g_ignore_intents_until_ms)
+      continue;
+    if (nav_apply(g_nav, it, view_make_bounds(g_nav)))
+      changed = true;
+  }
+  if (changed) {
+    power_note_activity();
+    power_set_interactive(true);
+    platform::audio_play_click();
+    view_sync(g_nav, /*force=*/g_nav.source_index != prev_source);
+    panel_mark_dirty();
+  }
+
+  data::ble_source_tick(power_ble_status(g_nav));
+
+  // Keyed on traffic, not connection: a phone that silently went away would
+  // otherwise hold the board awake until the cell was flat.
+  if (millis() - platform::ble_last_activity_ms() < 3000u)
+    power_note_activity();
+
+  if (g_nav.axis == Axis::Pairing) {
+    // Hold the idle timer open on the pairing axis.
+    power_note_activity();
+    if (view_pairing_poll(g_nav))
+      panel_mark_dirty();
+  }
+
+  // An arriving fetch is not a user interaction, so this must not re-arm the
+  // activity window; deliberately not gated on `changed`.
+  view_poll_arrival(g_nav);
+
+  // The one place the interactive path touches LVGL; last, so a burst of
+  // presses collapses into one refresh at the day the user actually reached.
+  view_paint_if_dirty(g_nav);
+
+  power_battery_tick();
+  platform::led_tick();
+  ledger_tick();
+
+  if (power_should_sleep(g_nav))
+    power_go_to_sleep(g_nav);
+
+  // Still inside the window, but idle: light-sleep the gap. Last in the tick,
+  // so it only ever happens once every other piece of work has had its turn.
+  power_idle_light_sleep(g_nav);
+}
+
+} // namespace app

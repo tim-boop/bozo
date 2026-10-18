@@ -1,0 +1,26 @@
+# PlatformIO build output and caches
+.pio/
+.pioenvs/
+.piolibdeps/
+compile_commands.json
+
+# Fetched third-party source (not project code)
+lib/lvgl/
+
+# Editor / tooling
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Local environment files
+.env
+.env.bak
+src/config/secrets.h
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Python bytecode (helper scripts)
+__pycache__/
+*.pyc

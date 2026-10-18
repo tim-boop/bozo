@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+ * THE PALETTE. Read docs/STYLE.md before changing anything here.
+ *
+ * Two ideas, both deliberate:
+ *
+ * 1. NO GREY GROUND. Light mode is pure white, dark mode is near-black. There is
+ *    no "off-white card on a grey page" layer cake, because that layering is the
+ *    single loudest tell of a generated shadcn app. Depth comes from hairline
+ *    borders only.
+ *
+ * 2. ONE POP COLOUR, and it is a variable. `--pop` is mustard by default and is
+ *    the ONLY chromatic thing in the app. Swap it in one place (or at runtime -
+ *    see lib/accents.ts) and the whole app follows.
+ * ------------------------------------------------------------------------- */
+
+@layer base {
+  :root {
+    /* --- the pop. change this line, change the app. --- */
+    --pop: 43 74% 46%;              /* mustard */
+    --pop-foreground: 0 0% 100%;    /* text ON the pop */
+
+    --background: 0 0% 100%;        /* pure white. not 98%. */
+    --foreground: 0 0% 4%;
+
+    /* Cards sit on the SAME ground as the page - a border separates them, not a
+     * fill. This is what keeps the app from looking like stacked panels. */
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+
+    /* Primary is ink, not the pop. The pop is for signal, never for every button
+     * - a screen where the accent is on five things has no accent. */
+    --primary: 0 0% 4%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 4%;
+
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 42%;
+
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 4%;
+
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Hairlines. The only structure in the app. */
+    --border: 0 0% 89%;
+    --input: 0 0% 89%;
+    --ring: 43 74% 46%;             /* focus uses the pop - the one place it earns it */
+
+    --radius: 0.125rem;             /* 2px. effectively square. */
+
+    /* The board's outline and its buttons in components/panel-glyph.tsx - the
+     * only value that drawing needs of its own. Its paper and ink are the page's
+     * own --background / --foreground: the glyph follows the scheme rather than
+     * reproducing the e-paper's real black-on-white, because a white slab burning
+     * a hole in a near-black page is a worse reading of the device than an
+     * inverted one - and inverted, it reads as a terminal. */
+    --panel-case: 0 0% 72%;
+  }
+
+  .dark:root {
+    --pop: 45 89% 56%;              /* mustard, lifted so it holds on near-black */
+    --pop-foreground: 0 0% 6%;
+
+    --background: 0 0% 5%;          /* near-black, not slate, not zinc */
+    --foreground: 0 0% 96%;
+
+    --card: 0 0% 5%;
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 96%;
+
+    --primary: 0 0% 96%;
+    --primary-foreground: 0 0% 5%;
+
+    --secondary: 0 0% 11%;
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 0 0% 11%;
+    --muted-foreground: 0 0% 58%;
+
+    --accent: 0 0% 11%;
+    --accent-foreground: 0 0% 96%;
+
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 96%;
+
+    --border: 0 0% 16%;
+    --input: 0 0% 16%;
+    --ring: 45 89% 56%;
+
+    --radius: 0.125rem;
+
+    --panel-case: 0 0% 38%;
+  }
+}

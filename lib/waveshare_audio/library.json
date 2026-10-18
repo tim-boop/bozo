@@ -1,0 +1,11 @@
+{
+  "name": "waveshare_audio",
+  "version": "0.0.0",
+  "description": "Vendored ESP32 audio stack for the Waveshare ESP32-C6 e-paper board: Espressif esp_codec_dev (ES8311 codec + I2S data path), codec_board (board config + I2S/I2C bring-up), the TCA9554 IO-expander driver, and the port_i2c helper. Verbatim from docs/02_Example/arduino_v3.3.0/08_Audio_Test (lcd_init.c dropped - the only esp_lcd/MIPI consumer, not needed here). Wrapped by src/platform/audio.*; see ARCHITECTURE.md.",
+  "build": {
+    "srcFilter": [
+      "+<**/*.c>",
+      "+<**/*.cpp>"
+    ]
+  }
+}

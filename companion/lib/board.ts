@@ -1,0 +1,62 @@
+/* How to talk about the display's own state, in one place.
+ *
+ * Two screens ask the same question - Today, on its device card, and Pair, on the
+ * one it is connected to - and the answer has to be the same sentence in both.
+ * It is presentation, not state: src/store/boardstatus.ts holds what the board
+ * said, this decides what to call it.
+ *
+ * The whole point of these three functions is that ASLEEP IS NOT A FAULT. The
+ * board is awake for about two minutes after a wake and deep-sleeps for the rest
+ * of the hour, so "did not answer" is its ordinary reply, and anything that
+ * renders that as Failed / Disconnected / an error string is describing a display
+ * that is working perfectly. */
+
+import type { BoardRecord } from '~/src/store/boardstatus';
+import { BoardState } from '~/src/protocol/types';
+import { ago } from '~/lib/format';
+
+/* How long a board's own "I am awake" claim is worth believing. It cannot tell us
+ * it has gone - the link just drops, which is also what walking out of range looks
+ * like - so a STATUS older than one wake window is read as "asleep by now" rather
+ * than repeated back as though it were current. */
+const AWAKE_TTL_MS = 3 * 60_000;
+
+/** The board's last word about itself, or null once it is too old to repeat. */
+export function freshBoard(board: BoardRecord | null): BoardRecord | null {
+  if (!board) return null;
+  return Date.now() - board.at < AWAKE_TTL_MS ? board : null;
+}
+
+/** The badge word. */
+export function boardBadge(opts: {
+  syncing: boolean;
+  board: BoardRecord | null;
+  failed: boolean;
+  everSeen: boolean;
+}): { label: string } {
+  const fresh = freshBoard(opts.board);
+  if (opts.syncing || fresh?.status.state === BoardState.Syncing) {
+    return { label: 'Syncing' };
+  }
+  if (opts.failed) return { label: 'Error' };
+  if (fresh) return { label: 'Awake' };
+  return { label: opts.everSeen ? 'Asleep' : 'Never seen' };
+}
+
+/** What it is doing, in its own words where it has any. */
+export function boardActivity(
+  board: BoardRecord | null,
+  lastSyncAt: number | null,
+  background: boolean,
+): string {
+  if (board?.status.state === BoardState.Sleeping && board.status.nextWakeEpoch) {
+    return `Asleep until ${clockTime(board.status.nextWakeEpoch)}`;
+  }
+  if (freshBoard(board)) return 'Awake now';
+  return `Synced ${ago(lastSyncAt)}${background ? ' · in background' : ''}`;
+}
+
+function clockTime(epochSec: number): string {
+  const d = new Date(epochSec * 1000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}

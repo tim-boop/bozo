@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+ios/
+# The PREBUILD output only. The leading slash matters: a bare "android/" also
+# matches modules/*/android, which would silently drop the native half of every
+# local Expo module - the Kotlin foreground service included.
+/android/
+!modules/*/android/
+# ...but never a local module's gradle output.
+modules/*/android/build/
+*.log
+.env
+.DS_Store
+expo-env.d.ts

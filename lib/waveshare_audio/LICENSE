@@ -1,0 +1,20 @@
+# Licence for lib/waveshare_audio
+
+This directory is vendored from Waveshare's ESP32-C6-ePaper-1.54 Arduino
+examples (`08_Audio_Test`, v3.3.0). Licensing is mixed per file.
+
+- Apache-2.0: 31 files carry an `SPDX-License-Identifier: Apache-2.0` header.
+  Full text: `LICENSE.Apache-2.0`.
+- ESPRESSIF MIT License: four files, listed below. Full text:
+  `LICENSE.ESPRESSIF-MIT`.
+  - `codec_board/codec_board.h`
+  - `codec_board/codec_init.h`
+  - `codec_board/drv/tca9554.c`
+  - `codec_board/drv/tca9554.h`
+- Nine files carry no per-file header and are distributed as part of the same
+  Apache-2.0 example: `codec_board/board_cfg.h`, `codec_board/cfg_parse.c`,
+  `codec_board/codec_board.c`, `codec_board/codec_init.c`,
+  `codec_board/dummy_codec.c`, `codec_board/dummy_codec.h`,
+  `codec_board/library.json`, `port_i2c.cpp`, `port_i2c.h`.
+
+See `../../THIRD_PARTY.md` for provenance and changes.

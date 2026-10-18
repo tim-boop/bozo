@@ -1,0 +1,44 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 14+ refuses an untyped foreground service. "connectedDevice" is the
+       type that covers holding a link to a Bluetooth peripheral, and it carries its
+       own permission on top of the generic one. It is ALSO what lets BootReceiver
+       start this service at boot on Android 15+, where dataSync, camera,
+       mediaPlayback, phoneCall, mediaProjection and microphone are all forbidden
+       from a BOOT_COMPLETED receiver. Changing the type breaks boot, silently. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+  <!-- Android 13+ needs this before the service's own notification will show. The
+       service still runs without it; the user just cannot see why. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <!-- HeadlessJsTaskService.onStartCommand() takes a wake lock, so the service
+       cannot start at all without this - it throws SecurityException and Android
+       then crash-loops the restart. Declared HERE rather than relied on from
+       elsewhere: it was previously satisfied by accident, because expo-task-manager
+       happened to declare it, and removing that unused package broke this service.
+       A module must declare every permission it needs. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <!-- So the link comes back after a reboot rather than waiting for someone to open
+       the app. See BootReceiver. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- Lets the app ask for the exemption directly, with the system's own dialog,
+       instead of dumping the user in a settings list to find it themselves. -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
+  <application>
+    <service
+      android:name="expo.modules.blelink.BleLinkService"
+      android:enabled="true"
+      android:exported="false"
+      android:foregroundServiceType="connectedDevice"/>
+    <!-- exported, because the senders are the system's own broadcasts. -->
+    <receiver
+      android:name="expo.modules.blelink.BootReceiver"
+      android:enabled="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

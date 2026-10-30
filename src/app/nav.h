@@ -48,6 +48,10 @@ NavState nav_init(const model::Date &today);
  * the screen should be re-rendered). Pure logic - no hardware, no LVGL. */
 bool nav_apply(NavState &s, input::Intent it, const NavBounds &b);
 
+/* Skip axes the current bounds leave with nothing to do (currently an Events
+ * axis with no scroll range). Call after the window changes; true if it moved. */
+bool nav_settle(NavState &s, const NavBounds &b);
+
 /* Short token for the active axis, shown in the header ("DAY"/"EVT"/"SRC"). */
 const char *axis_hint(Axis a);
 

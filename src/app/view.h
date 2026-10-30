@@ -11,6 +11,10 @@ void view_set_async(bool on);
 // Push pairing_open to BLE and record it as shown.
 void view_apply_pairing_open(const NavState &nav);
 
+// Fingerprint of the content most recently put on the glass (or found already
+// there), for platform::PanelState when going to sleep.
+uint32_t view_shown_content_hash();
+
 // build the ViewModel for nav's day and draw it; false if the panel lock was
 // busy
 bool view_paint(const NavState &nav, int32_t lock_ms, bool resting);
@@ -18,7 +22,7 @@ bool view_paint(const NavState &nav, int32_t lock_ms, bool resting);
 // paint the queued repaint if the panel is free; clears the dirty flag
 void view_paint_if_dirty(const NavState &nav);
 
-// button-wake fast path: draw today from disk, no radio
+// button-wake fast path: draw the viewed day from disk, no radio
 bool view_render_from_cache(const NavState &nav);
 
 // cold-boot/timer-wake render that may fetch inline

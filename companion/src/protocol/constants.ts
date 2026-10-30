@@ -82,12 +82,14 @@ export type Opcode = (typeof Opcode)[keyof typeof Opcode];
  * know rather than mis-parsing it, so an app update can never brick a board. */
 export const PROTOCOL_VERSION = 1;
 
-/* STATUS: the original 10-byte message, and the current one with its appended
- * board-state tail. Mirrors kStatusHeadBytes / kStatusBytes in ble_wire.h. The
- * tail was added WITHOUT a version bump, so the head is all a reader may assume.
- */
+/* STATUS: the original 10-byte message, the 15-byte one with its appended
+ * board-state tail, and the current 16-byte one that adds the firmware patch
+ * digit. Mirrors kStatusHeadBytes / kStatusTailBytes / kStatusBytes in
+ * ble_wire.h: every addition was an append with no version bump, so a reader may
+ * only assume the fields its own length covers. */
 export const STATUS_HEAD_BYTES = 10;
-export const STATUS_BYTES = 15;
+export const STATUS_TAIL_BYTES = 15;
+export const STATUS_BYTES = 16;
 
 /* Sentinel start time for an all-day event. The firmware model has no all-day
  * concept (model::CalendarEvent is start_min + title), so the phone flattens

@@ -97,7 +97,7 @@ bool power_init() {
   // Drive HIGH to hold the battery rail up once we're booted (see header).
   const bool latched = expander_set_level(kBatCtrlMask, 1);
 
-  // Peripheral rails up BEFORE hal_init() touches the panel. The panel's rail is
+  // Peripheral rails up BEFORE either panel init touches the panel. The panel's rail is
   // no longer parked (see kParkedRails), so on a normal wake this re-asserts a pin
   // that is already high - but the ordering stays load-bearing for a COLD boot,
   // and for any future change that does park EXIO0: the vendored panel driver has

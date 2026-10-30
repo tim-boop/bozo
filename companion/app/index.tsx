@@ -17,7 +17,7 @@ import { Progress } from '~/components/ui/progress';
 import { Separator } from '~/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { Text } from '~/components/ui/text';
-import { boardActivity, boardBadge } from '~/lib/board';
+import { boardActivity, boardBadge, boardFirmware } from '~/lib/board';
 import { nowMinutes, sameDate, spineLabel } from '~/lib/format';
 import { activeSlots } from '~/src/store/settings';
 import { today, useDevice } from '~/src/state/device';
@@ -107,7 +107,7 @@ export default function TodayScreen() {
               </Text>
               <Text className="font-mono text-xs text-muted-foreground">
                 {board
-                  ? `fw ${board.status.fwMajor}.${board.status.fwMinor}`
+                  ? `fw ${boardFirmware(board.status)}`
                   : 'fw —'}
               </Text>
             </View>

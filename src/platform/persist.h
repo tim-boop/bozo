@@ -8,19 +8,9 @@
 
 namespace platform {
 
-/* State retained across deep sleep in ESP32-C6 RTC slow memory (RTC_DATA_ATTR):
- *   - 3-day offline paging cache (today +/- 1), keyed by (calendar, date)
- *   - active calendar slot index
- *   - low-battery hysteresis flag
- *   - last radio sync timestamp
- *   - power-ledger counters (PowerCounters)
- *
- * Notice: there is no mirror of panel contents here. hal_init() reinitialises
- * the panel and writes a white base image on every boot (including deep-sleep
- * wakes), so every wake path must paint.
- *
- * RTC slow memory survives deep sleep but is zeroed on cold power-on; a magic
- * word guards against uninitialised reads. */
+/* RTC-slow-RAM state that survives deep sleep but not a true power-off: the
+ * paging cache, active view, flags, ledger counters and a validated panel
+ * fingerprint. A magic word rejects uninitialised or stale layouts. */
 
 /* True if RTC state survived from before a deep sleep (magic intact). False on
  * a cold boot / after a true power-off, where the caller must fetch fresh. */
@@ -35,19 +25,48 @@ void persist_save_offline_day(uint8_t cal, const model::Date &date,
 
 /* Copy the stored events for (`cal`, `date`) into `out`; false (and `out`
  * untouched) if that calendar's day isn't held. Used on a button wake to render
- * today and seed +/-1. */
+ * the viewed day and seed +/-1. */
 bool persist_load_offline_day(uint8_t cal, const model::Date &date,
                               model::EventList &out);
 
-/* The calendar being viewed when we slept, so a wake resumes it instead of
- * silently reverting to calendar 1 overnight. 0 (the first calendar) when
- * there's no valid state, which is the right answer for a cold boot. */
+/* The calendar and day being viewed when we slept, so a wake resumes them
+ * instead of reverting to calendar 1 / today. `persist_valid()` false (cold
+ * boot or a true power-off) means no view to resume; the caller keeps today.
+ * The calendar falls back to 0. */
 uint8_t persist_active_cal();
 void persist_set_active_cal(uint8_t cal);
+bool persist_active_day(model::Date *out);
+void persist_set_active_day(const model::Date &day);
 
 /* The low-battery flag carried across sleeps (false if no valid state). */
 bool persist_batt_low();
 void persist_set_batt_low(bool low);
+
+/* What the panel was left showing when the board went to sleep. `content_hash`
+ * is a fingerprint of the resting image's non-chrome content (day, source,
+ * events, window, badge), not a copy of the frame. `warm_wakes` counts warm
+ * wakes since the last full base refresh and bounds the ghosting cadence. */
+struct PanelState {
+  uint32_t content_hash;
+  model::Date day;
+  uint8_t source_index;
+  uint8_t warm_wakes;
+  bool valid;
+};
+
+/* Read/write the retained panel state. false means there is no usable RTC state
+ * (cold boot or a reset), so the caller must cold-init and paint. */
+bool persist_panel_state(PanelState *out);
+void persist_set_panel_state(const PanelState &state);
+
+/* Invalidate the flag in RTC (when it is initialised) and remove any "valid"
+ * claim from the NVS mirror, so a reset cannot later trust a stale image. */
+void persist_panel_invalidate();
+
+/* NVS-backed copy of `PanelState`, refreshed on the way into sleep. Used to
+ * corroborate the RTC flag before trusting it on a warm wake. */
+void persist_panel_backup(const PanelState &state);
+bool persist_panel_restore(PanelState *out);
 
 /* Power ledger counters retained across deep sleep (reporting lives in
  * app/power_ledger.h). Durations are monotonic ms: `light_ms` and `radio_ms`

@@ -12,6 +12,7 @@
  * that is working perfectly. */
 
 import type { BoardRecord } from '~/src/store/boardstatus';
+import type { DeviceStatus } from '~/src/protocol/types';
 import { BoardState } from '~/src/protocol/types';
 import { ago } from '~/lib/format';
 
@@ -38,6 +39,7 @@ export function boardBadge(opts: {
   if (opts.syncing || fresh?.status.state === BoardState.Syncing) {
     return { label: 'Syncing' };
   }
+  if (opts.board?.status.state === BoardState.Sleeping) return { label: 'Asleep' };
   if (opts.failed) return { label: 'Error' };
   if (fresh) return { label: 'Awake' };
   return { label: opts.everSeen ? 'Asleep' : 'Never seen' };
@@ -49,11 +51,22 @@ export function boardActivity(
   lastSyncAt: number | null,
   background: boolean,
 ): string {
-  if (board?.status.state === BoardState.Sleeping && board.status.nextWakeEpoch) {
-    return `Asleep until ${clockTime(board.status.nextWakeEpoch)}`;
+  if (board?.status.state === BoardState.Sleeping) {
+    const wake = board.status.nextWakeEpoch;
+    if (wake && wake * 1000 > Date.now()) return `Asleep until ${clockTime(wake)}`;
+    // A passed wake time does not prove it woke; never upgrade a farewell to "awake".
+    return 'Asleep';
   }
   if (freshBoard(board)) return 'Awake now';
   return `Synced ${ago(lastSyncAt)}${background ? ' · in background' : ''}`;
+}
+
+/** The firmware version the board reports, e.g. "1.1.0". A board that predates
+ * the patch digit reports two parts rather than a false ".0". */
+export function boardFirmware(status: DeviceStatus): string {
+  const major = status.fwMajor;
+  const minor = status.fwMinor;
+  return status.fwPatch === undefined ? `${major}.${minor}` : `${major}.${minor}.${status.fwPatch}`;
 }
 
 function clockTime(epochSec: number): string {

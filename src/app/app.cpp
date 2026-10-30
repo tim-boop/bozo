@@ -40,9 +40,36 @@ constexpr int kPanelAttempts = 3;
 // Short by design: an error retry, not a heartbeat (hazards.md #13).
 constexpr uint32_t kPanelFaultSleepSec = 60;
 
-// Never call hal_init() on an unresponsive panel (hazards.md #2); a dead panel
-// is deep-slept to retry, not initialised.
-void bring_up_panel() {
+// Cap a run of partial refreshes; a timer wake already does a full base refresh.
+constexpr uint8_t kMaxWarmWakes = 12;
+
+// True when both retained copies agree on a resting image safe to reuse after
+// sleep; any reset, fault or mismatch forces a cold init.
+bool can_wake_warm(const platform::WakeCause cause,
+                   platform::PanelState *rtc) {
+  if (cause != platform::WakeCause::Button)
+    return false;
+  // A panel that only answered after a retry may have lost its RAM; do not
+  // trust the old image.
+  if (platform::power_panel_faulted())
+    return false;
+  if (!platform::persist_panel_state(rtc) || !rtc->valid)
+    return false;
+  if (rtc->warm_wakes >= kMaxWarmWakes) {
+    Serial.println("[panel] warm-wake budget spent - full refresh");
+    return false;
+  }
+  platform::PanelState nvs;
+  if (!platform::persist_panel_restore(&nvs) || !nvs.valid)
+    return false;
+  return nvs.content_hash == rtc->content_hash &&
+         nvs.source_index == rtc->source_index &&
+         model::date_equal(nvs.day, rtc->day);
+}
+
+// Never call hal_init_*() on an unresponsive panel (hazards.md #2); a dead panel
+// is deep-slept to retry, not initialised. Returns true if the warm path ran.
+bool bring_up_panel(const platform::WakeCause cause) {
   bool ready = platform::hal_panel_wait_ready(kPanelReadyMs);
   for (int attempt = 1; !ready && attempt <= kPanelAttempts; ++attempt) {
     Serial.printf("[panel] BUSY never went idle (attempt %d/%d)\n", attempt,
@@ -54,6 +81,7 @@ void bring_up_panel() {
   }
 
   if (!ready) {
+    platform::persist_panel_invalidate();
     Serial.printf(
         "[panel] UNRESPONSIVE after %d attempts - NOT initialising the "
         "display (the vendored BUSY wait would hang forever). Deep "
@@ -69,7 +97,19 @@ void bring_up_panel() {
         "[panel] came up only after a retry - worth watching, though the "
         "panel rail is powered through sleep regardless");
   }
-  platform::hal_init();
+
+  platform::PanelState rtc;
+  if (can_wake_warm(cause, &rtc)) {
+    rtc.warm_wakes = (uint8_t)(rtc.warm_wakes + 1);
+    platform::persist_set_panel_state(rtc);
+    platform::hal_init_warm();
+    return true;
+  }
+
+  // A full init clears the glass, so any old resting-image claim is dead.
+  platform::persist_panel_invalidate();
+  platform::hal_init_cold();
+  return false;
 }
 
 // Armed at end of begin() so bring-up can't trip it; 30s because panel writes
@@ -97,23 +137,29 @@ void watchdog_arm() {
 } // namespace
 
 void begin() {
-  // Must precede hal_init(): power_init() raises the panel rails, and the
-  // vendored driver's BUSY wait has no timeout, so the wrong order hangs.
+  const uint32_t t_begin = millis();
+  const platform::WakeCause cause = platform::sleep_wake_cause();
+
+  // Must precede hal_init_cold()/warm(): power_init() raises the panel rails,
+  // and the vendored driver's BUSY wait has no timeout, so the wrong order hangs.
   if (!platform::power_init()) {
     Serial.println(
         "[power] RAIL BRING-UP FAILED (TCA9554 over I2C) - the panel and "
         "audio rails may be unpowered");
   }
+  const uint32_t t_power = millis();
 
 #ifdef CAL_RAIL_PROBE
   // Bench experiment; blocks ~50s. See platform/power.h.
   platform::power_rail_probe();
 #endif
 
-  bring_up_panel();
+  const bool warm_panel = bring_up_panel(cause);
+  const uint32_t t_panel = millis();
 
   // Best-effort; must not block the display.
   platform::audio_init();
+  const uint32_t t_audio = millis();
 
   // After audio: the LED shares the TCA9554 expander with it.
   platform::led_init();
@@ -121,8 +167,6 @@ void begin() {
 
   data::registry_init();
   input::buttons_init();
-
-  const platform::WakeCause cause = platform::sleep_wake_cause();
 
   // A true power-off resets the internal RTC; restore the last synced epoch from
   // flash so the first paint shows the right day - the phone corrects it later.
@@ -141,20 +185,24 @@ void begin() {
   g_nav = nav_init(platform::clock_now().date);
   g_nav.pairing_open = (data::ble_source_phone_name() == nullptr);
   view_apply_pairing_open(g_nav);
-  // A deep-sleep wake is a fresh boot, so without this we'd revert to calendar
-  // 1; clamp since a reflash can shrink source_count() under the saved index.
+  // A deep-sleep wake is a fresh boot, so restore the last view; clamp the
+  // calendar since a reflash can shrink source_count() under the saved index.
   const uint8_t saved_cal = platform::persist_active_cal();
   if (saved_cal < data::source_count())
     g_nav.source_index = (int)saved_cal;
+  model::Date saved_day;
+  if (cause != platform::WakeCause::ColdBoot &&
+      platform::persist_active_day(&saved_day))
+    g_nav.day = saved_day;
 
   power_boot_reading(cause); // may power_shutdown() on a dead cell
 
   // Button wake on battery: cache-only fast path (no radio). Cold boot / a wake
-  // with no usable cached today / plugged-in: full bring-up.
+  // with the viewed day uncached / plugged-in: full bring-up.
   bool rendered = false;
   if (cause == platform::WakeCause::Button && !power_on_usb()) {
     rendered = view_render_from_cache(g_nav);
-    // Seed the live cache from persisted today +/-1 so paging to them is an
+    // Seed the live cache from the persisted viewed day +/-1 so paging is an
     // instant cache hit.
     if (rendered) {
       if (data::CalendarSource *src =
@@ -174,6 +222,17 @@ void begin() {
     // Days from NVS, clock from phone: immediate paint, no boot SYNC flash.
     view_render_sync_blocking(g_nav);
   }
+  const uint32_t t_paint = millis();
+  Serial.printf(
+      "[boot] cause=%s warm=%d power=%lums panel=%lums audio=%lums paint=%lums "
+      "flushes=%lu\n",
+      cause == platform::WakeCause::Button      ? "BUTTON"
+      : cause == platform::WakeCause::Timer     ? "TIMER"
+                                                : "COLD",
+      (int)warm_panel, (unsigned long)(t_power - t_begin),
+      (unsigned long)(t_panel - t_begin), (unsigned long)(t_audio - t_begin),
+      (unsigned long)(t_paint - t_begin),
+      (unsigned long)platform::hal_flush_count());
 
   // Background fetch keeps paging non-blocking; prefill on USB only - warming
   // days nobody asked for drains the battery and blocks deep sleep.
@@ -239,6 +298,10 @@ void tick() {
   // An arriving fetch is not a user interaction, so this must not re-arm the
   // activity window; deliberately not gated on `changed`.
   view_poll_arrival(g_nav);
+
+  // A sync can shrink the window; don't leave the axis on EVT.
+  if (nav_settle(g_nav, view_make_bounds(g_nav)))
+    panel_mark_dirty();
 
   // The one place the interactive path touches LVGL; last, so a burst of
   // presses collapses into one refresh at the day the user actually reached.

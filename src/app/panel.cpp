@@ -77,12 +77,13 @@ bool panel_idle() {
 
 // Block until the last paint has physically reached the glass. Call before
 // anything that stops the CPU (sleep, rail cut), or a half-drawn image is left.
-void panel_wait_for_flush() {
+bool panel_wait_for_flush() {
   if (!g_paint_pending)
-    return;
-  if (!platform::hal_wait_for_flush(g_paint_flush_mark, 4000)) {
+    return true;
+  const bool settled = platform::hal_wait_for_flush(g_paint_flush_mark, 4000);
+  if (!settled)
     Serial.println("[ui] panel write did not settle in 4s - sleeping anyway");
-  }
   g_paint_pending = false;
+  return settled;
 }
 } // namespace app

@@ -64,6 +64,10 @@ export interface LinkStatus {
  * enough that coming back after a real absence still syncs immediately. */
 const AUTO_SYNC_COOLDOWN_MS = 60_000;
 
+/* The link runs in another JS context, so the card learns of a new STATUS by
+ * re-reading storage; short enough to track the notification. */
+const BOARD_REFRESH_MS = 5_000;
+
 export interface DeviceState {
   ready: boolean;
   settings: Settings;
@@ -202,6 +206,11 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       batteryOptimised: linkBatteryOptimised(),
       last: await loadLinkState(),
     });
+  }, []);
+
+  const refreshBoard = React.useCallback(async () => {
+    const next = await loadBoardStatus();
+    setBoard((prev) => (next && prev && next.at === prev.at ? prev : next));
   }, []);
 
   const requestBatteryExemption = React.useCallback(() => {
@@ -423,7 +432,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
        * screen, so a cold start has to read back what it did rather than assume it
        * did nothing. */
       await refreshLinkStatus();
-      setBoard(await loadBoardStatus());
+      await refreshBoard();
 
       await loadAccountList();
       setGoogleClientIdState(await loadGoogleClientId());
@@ -431,7 +440,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       setReady(true);
       await refreshPreview();
     })();
-  }, [loadAccountList, refreshLinkStatus, refreshPreview]);
+  }, [loadAccountList, refreshBoard, refreshLinkStatus, refreshPreview]);
 
   /* Sync when the app comes to the foreground, and re-read the account list.
    *
@@ -458,7 +467,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       void refreshLinkStatus();
       /* Written by the standing link while the app was off screen, so it is read
        * back rather than remembered - same reason as the link status above. */
-      void loadBoardStatus().then(setBoard);
+      void refreshBoard();
       /* A background read can have marked an account as needing re-authorisation
        * while the app was off screen; that row is the only place it shows. */
       void loadAccountList();
@@ -469,7 +478,14 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       void sync();
     });
     return () => sub.remove();
-  }, [loadAccountList, refreshLinkStatus, sync]);
+  }, [loadAccountList, refreshBoard, refreshLinkStatus, sync]);
+
+  React.useEffect(() => {
+    if (!ready) return;
+    void refreshBoard();
+    const timer = setInterval(() => void refreshBoard(), BOARD_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [ready, refreshBoard]);
 
   /* Keep the foreground service matched to the setting. Starting it is what makes
    * the board able to ask for days at all - see src/ble/link.ts. */

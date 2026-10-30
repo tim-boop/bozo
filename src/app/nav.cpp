@@ -20,8 +20,24 @@ NavState nav_init(const model::Date &today) {
   return s;
 }
 
-static bool cycle_axis(NavState &s) {
+static bool axis_usable(Axis a, const NavBounds &b) {
+  return a != Axis::Events || b.scroll_lo != b.scroll_hi;
+}
+
+bool nav_settle(NavState &s, const NavBounds &b) {
+  if (axis_usable(s.axis, b))
+    return false;
+  // Day and Pairing are always usable, so this can't spin.
+  do {
+    s.axis = (Axis)(((int)s.axis + 1) % AXIS_COUNT);
+  } while (!axis_usable(s.axis, b));
+  return true;
+}
+
+static bool cycle_axis(NavState &s, const NavBounds &b) {
   s.axis = (Axis)(((int)s.axis + 1) % AXIS_COUNT);
+  // Nothing above or below to scroll: don't make the user stop on EVT.
+  nav_settle(s, b);
   return true;
 }
 
@@ -64,7 +80,7 @@ static bool step_axis(NavState &s, int dir, const NavBounds &b) {
 bool nav_apply(NavState &s, input::Intent it, const NavBounds &b) {
   switch (it) {
   case input::Intent::CycleAxis:
-    return cycle_axis(s);
+    return cycle_axis(s, b);
   case input::Intent::Prev:
     return step_axis(s, -1, b);
   case input::Intent::Next:

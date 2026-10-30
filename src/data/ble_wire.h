@@ -100,13 +100,14 @@ bool wire_day_events(const uint8_t *record, size_t avail, model::EventList &out)
 /* Largest encoded DIGEST: 8-byte header + one u32 per day. */
 constexpr size_t kDigestBytesMax = 8 + 4 * kMaxDaysPerWindow;
 constexpr size_t kRequestBytes = 8;
-/* STATUS grew a 5-byte tail (board state + next wake) with NO version bump, the
- * same way CONFIG grew its phone name: the fields are appended, so an older
- * reader stops after the first 10 bytes and sees exactly what it saw before.
- * kStatusHeadBytes is that original prefix, and it is what the app is allowed to
- * assume is present. */
+/* STATUS grew a 5-byte tail (board state + next wake) and then a firmware patch
+ * digit, both with NO version bump: the fields are appended, so an older reader
+ * stops after a shorter length and sees exactly what it saw before.
+ * kStatusHeadBytes is the original prefix, kStatusTailBytes adds the state tail,
+ * kStatusBytes the patch digit. */
 constexpr size_t kStatusHeadBytes = 10;
-constexpr size_t kStatusBytes = 15;
+constexpr size_t kStatusTailBytes = 15;
+constexpr size_t kStatusBytes = 16;
 
 size_t wire_encode_digest(uint8_t *buf, size_t cap, uint8_t slot,
                           const model::Date &from, const uint32_t *sigs,
@@ -144,6 +145,7 @@ struct BleStatus {
   uint32_t last_sync_epoch;
   uint8_t fw_major;
   uint8_t fw_minor;
+  uint8_t fw_patch;
   BoardState state;
   /* Unix UTC of the next scheduled wake, or 0 when not known (the board has no
    * real clock yet, or it is awake with no sleep scheduled). Only meaningful

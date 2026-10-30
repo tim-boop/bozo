@@ -18,6 +18,7 @@ import {
   SLOT_NAME_BYTES,
   STATUS_BYTES,
   STATUS_HEAD_BYTES,
+  STATUS_TAIL_BYTES,
   TITLE_BYTES,
 } from './constants.ts';
 import { crc16 } from './crc.ts';
@@ -207,6 +208,7 @@ export function encodeStatus(s: DeviceStatus): Uint8Array {
   buf[9] = s.fwMinor;
   buf[10] = s.state ?? BoardState.Interactive;
   view.setUint32(11, s.nextWakeEpoch ?? 0, true);
+  buf[15] = s.fwPatch ?? 0;
   return buf;
 }
 
@@ -223,12 +225,13 @@ export function decodeStatus(buf: Uint8Array): DeviceStatus {
     lastSyncEpoch: view.getUint32(4, true),
     fwMajor: buf[8],
     fwMinor: buf[9],
-    /* Appended tail, no version bump (see kStatusHeadBytes in ble_wire.h). Read
-     * only when it is actually there, so a board on older firmware keeps decoding
-     * as it always did instead of gaining two garbage fields. */
-    ...(buf.length >= STATUS_BYTES
+    /* Appended tails, no version bump (see kStatusHeadBytes in ble_wire.h). Read
+     * each only when it is actually there, so a board on older firmware keeps
+     * decoding as it always did instead of gaining garbage fields. */
+    ...(buf.length >= STATUS_TAIL_BYTES
       ? { state: buf[10] as BoardState, nextWakeEpoch: view.getUint32(11, true) }
       : {}),
+    ...(buf.length >= STATUS_BYTES ? { fwPatch: buf[15] } : {}),
   };
 }
 

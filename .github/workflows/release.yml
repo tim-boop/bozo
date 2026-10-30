@@ -1,0 +1,122 @@
+# One tag names one release of the pair: both the firmware image and the APK are
+# stamped from it, so the board, the phone and the flasher dropdown cannot disagree.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Dry run: builds both artifacts and publishes nothing. Use it on main before
+  # tagging, or to test a change to this file without spending a version number.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # Fail before either build starts: a tag that disagrees with app.json would
+      # ship two different versions wearing the same name.
+      - name: Check the version mirrors
+        working-directory: companion
+        run: node tools/check_version.mjs
+      - name: Check the tag names the version
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: companion
+        run: node tools/check_version.mjs "$GITHUB_REF_NAME"
+
+  firmware:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version comes from `git describe`; a shallow clone has no tags.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Fetch LVGL
+        run: ./tools/fetch_lvgl.sh
+      - name: Build firmware
+        run: pio run -e esp32-c6
+      - name: Check the stamped version is the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          STAMP="$(sed -n 's/^#define BOZO_VERSION "\(.*\)"$/\1/p' include/version.h)"
+          [ "$STAMP" = "${GITHUB_REF_NAME#v}" ] \
+            || { echo "firmware stamped '$STAMP' but the tag is $GITHUB_REF_NAME"; exit 1; }
+      - name: Stage the merged image
+        run: |
+          VERSION="$(node -p "require('./companion/app.json').expo.version")"
+          cp .pio/build/esp32-c6/firmware.factory.bin "bozo-${VERSION}.factory.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: bozo-*.factory.bin
+          if-no-files-found: error
+
+  apk:
+    needs: verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install dependencies
+        run: npm ci
+      # Same script the phone was built with locally, so CI cannot drift from it.
+      - name: Build and verify the APK
+        run: ./tools/build_apk.sh
+      - name: Stage the APK
+        run: |
+          VERSION="$(node -p "require('./app.json').expo.version")"
+          cp android/app/build/outputs/apk/release/app-release.apk "bozo-${VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: companion/bozo-*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [firmware, apk]
+    # A dry run builds and stops here; only a tag creates a release.
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -l dist
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag

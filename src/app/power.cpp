@@ -17,6 +17,7 @@
 #include "platform/led.h"
 #include "platform/persist.h"
 #include "platform/power.h"
+#include "version.h"
 #include <stdint.h>
 
 namespace app {
@@ -205,8 +206,8 @@ bool power_should_sleep(const NavState &nav) {
   return true;
 }
 
-/* Snapshot today +/-1, tell the phone, paint the resting image, wait for the
- * glass, then cut the rails and deep-sleep. Never returns on battery. */
+/* Snapshot the viewed day +/-1, tell the phone, paint the resting image, wait
+ * for the glass, then cut the rails and deep-sleep. Never returns on battery. */
 void power_go_to_sleep(const NavState &nav) {
   model::EventList today_events;
   bool have_today = false;
@@ -214,19 +215,19 @@ void power_go_to_sleep(const NavState &nav) {
   // down after the final paint.
   if (data::CalendarSource *src = data::source_at((size_t)nav.source_index)) {
     src->stop();
-    // Snapshot today +/-1 to RTC so a button wake can page offline; best-effort,
+    // Boundary scheduling always uses today, even when another day is on screen.
     // peekDay never touches the network.
     const model::Date today = platform::clock_now().date;
     model::EventList tmp;
+    if (src->peekDay(today, tmp)) {
+      model::event_list_copy(today_events, tmp);
+      have_today = true;
+    }
+    // Wake resumes the viewed day, so cache around it for offline paging.
     for (int off = -1; off <= 1; ++off) {
-      const model::Date d = model::date_add_days(today, off);
-      if (src->peekDay(d, tmp)) {
+      const model::Date d = model::date_add_days(nav.day, off);
+      if (src->peekDay(d, tmp))
         platform::persist_save_offline_day((uint8_t)nav.source_index, d, tmp);
-        if (off == 0) {
-          model::event_list_copy(today_events, tmp);
-          have_today = true;
-        }
-      }
     }
   }
   platform::persist_set_batt_low(g_low_batt);
@@ -265,7 +266,24 @@ void power_go_to_sleep(const NavState &nav) {
   view_paint(nav, -1, /*resting=*/true);
 
   // Let the ~1.5s panel write land; stopping the CPU mid-write leaves it torn.
-  panel_wait_for_flush();
+  const bool panel_settled = panel_wait_for_flush();
+
+  // Only a settled glass is safe to reuse. Mirror the claim to NVS too: a reset
+  // must not find a stale "valid" in flash.
+  if (panel_settled) {
+    platform::PanelState panel;
+    if (!platform::persist_panel_state(&panel))
+      panel = platform::PanelState{};
+    panel.valid = true;
+    panel.content_hash = view_shown_content_hash();
+    panel.day = nav.day;
+    panel.source_index = (uint8_t)nav.source_index;
+    platform::persist_set_panel_state(panel);
+    platform::persist_panel_backup(panel);
+  } else {
+    platform::persist_panel_invalidate();
+  }
+
   // Park the panel's pins before cutting its rail, or we back-feed an
   // unpowered panel through its IO.
   platform::hal_panel_sleep();
@@ -320,6 +338,7 @@ void power_idle_light_sleep(const NavState &nav) {
 // show a splash, wait for the glass, then cut power; ends on battery
 void power_shutdown(const char *msg) {
   panel_show_message(msg);
+  platform::persist_panel_invalidate(); // the glass is a splash, not resting
   ledger_flush(); // on battery the rail cut below ends execution
   platform::power_off();
 }
@@ -335,8 +354,9 @@ data::BleStatus power_ble_status(const NavState &nav) {
   s.low = g_low_batt;
   s.cal_slot = nav.source_index;
   s.last_sync_epoch = data::ble_source_last_sync();
-  s.fw_major = 1;
-  s.fw_minor = 0;
+  s.fw_major = BOZO_VERSION_MAJOR;
+  s.fw_minor = BOZO_VERSION_MINOR;
+  s.fw_patch = BOZO_VERSION_PATCH;
   // Awake, so no next wake to quote; power_go_to_sleep() overrides this.
   s.state =
       g_interactive ? data::BoardState::Interactive : data::BoardState::Syncing;

@@ -11,7 +11,7 @@ namespace platform {
 namespace {
 
 // Bump whenever State layout changes so a wake after reflash invalidates stale RTC RAM.
-constexpr uint32_t kMagic = 0xCA1E2DB0;
+constexpr uint32_t kMagic = 0xCA1E2DB2;
 
 /* One dated day in the offline paging cache. Title pointers into `events.title_pool`
  * remain valid across deep sleep because `g_state` has a fixed RTC slow RAM address. */
@@ -24,11 +24,13 @@ struct DaySlot {
 
 struct State {
   uint32_t magic;
-  DaySlot cache[3]; // offline paging cache: today-1, today, today+1
+  DaySlot cache[3]; // offline paging cache: viewed day-1, day, day+1
   uint8_t active_cal;
+  model::Date active_day;
   uint32_t last_sync;
   bool batt_low;
   PowerCounters power;
+  PanelState panel;
 };
 
 RTC_DATA_ATTR State g_state;
@@ -106,11 +108,47 @@ void persist_set_active_cal(uint8_t cal) {
   g_state.magic = kMagic;
 }
 
+bool persist_active_day(model::Date *out) {
+  if (!persist_valid() || out == nullptr)
+    return false;
+  *out = g_state.active_day;
+  return true;
+}
+
+void persist_set_active_day(const model::Date &day) {
+  g_state.active_day = day;
+  g_state.magic = kMagic;
+}
+
 bool persist_batt_low() { return persist_valid() ? g_state.batt_low : false; }
 
 void persist_set_batt_low(bool low) {
   g_state.batt_low = low;
   g_state.magic = kMagic; // a bare flag write still counts as valid state
+}
+
+bool persist_panel_state(PanelState *out) {
+  if (!persist_valid() || out == nullptr)
+    return false;
+  *out = g_state.panel;
+  return true;
+}
+
+void persist_set_panel_state(const PanelState &state) {
+  g_state.panel = state;
+  g_state.magic = kMagic;
+}
+
+void persist_panel_invalidate() {
+  // Zero the field without touching the magic: on a cold boot the rest of the
+  // struct may still be uninitialised, and a later power-counter write will
+  // stamp the magic and legitimise whatever is here.
+  g_state.panel = PanelState{};
+  // Avoid a needless flash write when the mirror is already invalid; a stale
+  // "valid" claim is the dangerous case.
+  PanelState mirror;
+  if (!persist_panel_restore(&mirror) || mirror.valid)
+    persist_panel_backup(PanelState{});
 }
 
 bool persist_power(PowerCounters *out) {
@@ -130,6 +168,15 @@ namespace {
 constexpr char kPowerNs[] = "calpower";
 constexpr char kPowerKey[] = "ledger";
 constexpr char kClockKey[] = "clock";
+constexpr char kPanelKey[] = "panel";
+
+// Version the mirrored panel claim separately: NVS survives reflashes that bump
+// the RTC magic, so a same-sized struct change must still be rejected.
+constexpr uint32_t kPanelMirrorVersion = 1;
+struct PanelMirror {
+  uint32_t version;
+  PanelState state;
+};
 } // namespace
 
 void persist_power_backup(const PowerCounters &counters) {
@@ -153,6 +200,32 @@ bool persist_power_restore(PowerCounters *out) {
                       sizeof(PowerCounters);
   prefs.end();
   return ok;
+}
+
+void persist_panel_backup(const PanelState &state) {
+  PanelMirror mirror{kPanelMirrorVersion, state};
+  Preferences prefs;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/false))
+    return;
+  prefs.putBytes(kPanelKey, &mirror, sizeof(mirror));
+  prefs.end();
+}
+
+bool persist_panel_restore(PanelState *out) {
+  if (out == nullptr)
+    return false;
+  PanelMirror mirror{};
+  Preferences prefs;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/true))
+    return false;
+  const bool ok = prefs.getBytesLength(kPanelKey) == sizeof(mirror) &&
+                  prefs.getBytes(kPanelKey, &mirror, sizeof(mirror)) ==
+                      sizeof(mirror);
+  prefs.end();
+  if (!ok || mirror.version != kPanelMirrorVersion)
+    return false;
+  *out = mirror.state;
+  return true;
 }
 
 void persist_save_clock(uint32_t epoch) {

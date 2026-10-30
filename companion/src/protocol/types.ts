@@ -52,6 +52,9 @@ export interface DeviceStatus {
   lastSyncEpoch: number;
   fwMajor: number;
   fwMinor: number;
+  /* Undefined from firmware older than the patch digit (a 15-byte STATUS), which
+   * is why it is optional rather than defaulting to 0. */
+  fwPatch?: number;
   /* What the board is doing. Undefined from firmware older than the tail that
    * carries it - the fields are appended, so an old board simply sends 10 bytes
    * and these stay absent rather than arriving wrong. */

@@ -297,6 +297,16 @@ async function session(deviceId: string): Promise<void> {
   }
 }
 
+/* The farewell quotes a wake time, and no message follows while the board sleeps.
+ * Drop the quoted time when it passes so a stale "until 10:00" cannot outlive it. */
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearSleepTimer(): void {
+  if (sleepTimer === null) return;
+  clearTimeout(sleepTimer);
+  sleepTimer = null;
+}
+
 /* Put the board's own account of itself in the ongoing notification.
  *
  * This is the only place the user can see what the display is doing, and it is
@@ -308,18 +318,34 @@ async function session(deviceId: string): Promise<void> {
  * A board on firmware without the state tail leaves `state` undefined; that is
  * reported as a plain connection rather than guessed at. */
 function noteBoardStatus(s: DeviceStatus): void {
+  log(`status: state=${s.state ?? 'none'} batt=${s.batteryPct}% wake=${s.nextWakeEpoch ?? 0}`);
   /* The app's Today screen reads this back. The link hears from the board far more
    * often than a foreground sync does, so without persisting it the screen's
    * battery reading was older than the notification's - or absent entirely. */
   void saveBoardStatus(s);
+  clearSleepTimer();
 
   const battery = `${s.batteryPct}%${s.charging ? ' charging' : ''}`;
   if (s.state === BoardState.Sleeping) {
-    const when = s.nextWakeEpoch ? clockTime(s.nextWakeEpoch) : null;
-    setLinkNotification(
-      when ? `Display asleep until ${when}` : 'Display asleep',
-      `Battery ${battery}. It wakes on its own, or when you press a button.`,
-    );
+    const wake = s.nextWakeEpoch;
+    if (wake && wake * 1000 > Date.now()) {
+      setLinkNotification(
+        `Display asleep until ${clockTime(wake)}`,
+        `Battery ${battery}. It wakes on its own, or when you press a button.`,
+      );
+      sleepTimer = setTimeout(() => {
+        sleepTimer = null;
+        setLinkNotification(
+          'Display asleep',
+          `Battery ${battery}. It wakes on its own, or when you press a button.`,
+        );
+      }, wake * 1000 - Date.now() + 1000);
+    } else {
+      setLinkNotification(
+        'Display asleep',
+        `Battery ${battery}. It wakes on its own, or when you press a button.`,
+      );
+    }
     return;
   }
   const what = s.state === BoardState.Interactive ? 'awake' : 'syncing';

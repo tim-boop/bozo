@@ -29,7 +29,7 @@ import {
 } from './codec.ts';
 import { Reassembler, toFrames } from './framing.ts';
 import { eventListSignature, truncateUtf8 } from './signature.ts';
-import { STATUS_HEAD_BYTES } from './constants.ts';
+import { STATUS_HEAD_BYTES, STATUS_TAIL_BYTES } from './constants.ts';
 import { BoardState } from './types.ts';
 import type { DayWindow } from './types.ts';
 
@@ -218,6 +218,7 @@ const status1 = {
   lastSyncEpoch: 1755820800,
   fwMajor: 0,
   fwMinor: 9,
+  fwPatch: 3,
   state: BoardState.Interactive,
   nextWakeEpoch: 0,
 };
@@ -240,7 +241,15 @@ test('a 10-byte status from older firmware still decodes, without inventing a st
   const out = decodeStatus(head);
   assert.ok(!('state' in out), 'an absent tail must not become a state');
   assert.ok(!('nextWakeEpoch' in out), 'an absent tail must not become a wake time');
+  assert.ok(!('fwPatch' in out), 'an absent patch digit must not become 0');
   assert.equal(out.batteryPct, status1.batteryPct);
+});
+
+test('a 15-byte status decodes its state but no patch digit', () => {
+  const tail = encodeStatus(status1).slice(0, STATUS_TAIL_BYTES);
+  const out = decodeStatus(tail);
+  assert.equal(out.state, status1.state);
+  assert.ok(!('fwPatch' in out), 'a 15-byte message predates the patch digit');
 });
 
 test('request round-trips, slot included', () => {

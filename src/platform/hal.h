@@ -5,14 +5,14 @@
 
 namespace platform {
 
-/* Brings the board up to the point where the UI can draw: initialises the
- * e-paper panel and LVGL (display, buffers, tick timer, and the LVGL FreeRTOS
- * task). After this returns, take the LVGL lock before touching any lv_* object
- * (see port_lvgl.h / ARCHITECTURE.md "Runtime / threading model").
+/* Bring the e-paper panel and LVGL up to the point where the UI can draw; take
+ * the LVGL lock before touching any lv_* object (see port_lvgl.h).
  *
- * This is the single wrapper over the vendored port_* driver code; the rest of
- * the app never calls the vendor functions directly. */
-void hal_init();
+ * Cold init clears the glass and writes a white base. Warm init trusts RAM left
+ * across deep sleep and requires hal_panel_wait_ready() plus a valid
+ * platform::PanelState. Both wrap the vendored port_* driver. */
+void hal_init_cold();
+void hal_init_warm();
 
 /* Panel-settled barrier.
  *
@@ -35,12 +35,9 @@ bool hal_wait_for_flush(uint32_t since, uint32_t timeout_ms);
  * pull-less inputs before entering deep sleep (call after hal_wait_for_flush()). */
 void hal_panel_sleep();
 
-/* Issue a hardware reset pulse and poll BUSY with a timeout.
- *
- * Must return true before calling hal_init(): the vendored PortDisplay_Init()
- * configures BUSY with an internal pull-up and calls read_busy() with no
- * timeout while holding the LVGL mutex, so an unpowered or unreset panel
- * deadlocks the device. */
+/* Reset and poll BUSY with a timeout. Must return true before either init:
+ * PortDisplay_Init() configures BUSY with a pull-up and calls read_busy() with
+ * no timeout, so an unpowered or unreset panel deadlocks the device. */
 bool hal_panel_wait_ready(uint32_t timeout_ms);
 
 }  // namespace platform

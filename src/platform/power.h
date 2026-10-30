@@ -12,7 +12,7 @@ namespace platform {
  * the LED on EXIO4. */
 
 /* Initialise the expander, latch EXIO5 HIGH, and raise peripheral rails.
- * Must run before hal_init() so the panel is powered before BUSY is polled. */
+ * Must run before either panel init so the panel is powered before BUSY is polled. */
 bool power_init();
 
 /* Park EXIO1 (audio) and EXIO3 (spare) low before deep sleep (~8mA standby

@@ -137,7 +137,7 @@ void audio_init() {
   }
 
   // 2) The audio rail (EXIO1) is already up: platform/power raised it in
-  //    power_init(), before hal_init(), and drops it again before deep sleep. This
+  //    power_init(), before panel init, and drops it again before deep sleep. This
   //    file deliberately does NOT touch rails - see the header.
 
   // 3) ES8311 codec + I2S. init_codec brings up the data path per the board map.

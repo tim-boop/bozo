@@ -24,6 +24,7 @@ bool panel_dirty();
 void panel_clear_dirty();
 // True when no repaint is queued and no panel write is still in flight.
 bool panel_idle();
-// Block until the last panel write has physically finished.
-void panel_wait_for_flush();
+// Block until the last panel write has physically finished. True when the glass
+// is settled (including the case where no write was pending).
+bool panel_wait_for_flush();
 } // namespace app

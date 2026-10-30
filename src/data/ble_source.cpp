@@ -69,6 +69,16 @@ SemaphoreHandle_t g_mux = nullptr;
 bool g_up = false;
 bool g_was_connected = false;
 
+/* The phone can subscribe after our first notify, which is dropped. Repeat both
+ * while the link is up; the session is seconds long and one landing is enough. */
+constexpr uint32_t kStatusResendMs = 1500;
+constexpr uint32_t kDigestResendMs = 1000;
+constexpr uint32_t kDigestRepeatMs = 3000;
+bool g_status_sent = false;
+uint32_t g_last_status_ms = 0;
+uint32_t g_last_digest_ms = 0;
+uint32_t g_digest_repeat_until_ms = 0;
+
 /* Bounded mutex wait: never block indefinitely on the render path (see hazards.md). */
 bool lock(uint32_t ms = 50) {
   if (g_mux == nullptr) return false;
@@ -215,10 +225,11 @@ void send_digest(uint8_t slot) {
   if (n > 0) platform::ble_notify(platform::BleChannel::Digest, buf, n);
 }
 
-void send_status(const BleStatus &s) {
+bool send_status(const BleStatus &s) {
   uint8_t buf[kStatusBytes];
   const size_t n = wire_encode_status(buf, sizeof(buf), s);
-  if (n > 0) platform::ble_notify(platform::BleChannel::Status, buf, n);
+  if (n == 0) return false;
+  return platform::ble_notify(platform::BleChannel::Status, buf, n);
 }
 
 void send_request(uint8_t slot) {
@@ -256,9 +267,12 @@ bool ble_source_begin(const char *device_name) {
 
 void ble_source_send_sleeping(const BleStatus &status) {
   if (!g_up || !platform::ble_connected()) return;
-  send_status(status);
   // The last thing the phone hears. Logged because it is otherwise unfalsifiable:
   // the link drops immediately afterwards either way.
+  if (!send_status(status)) {
+    Serial.println("[ble] could not tell phone we are sleeping");
+    return;
+  }
   Serial.printf("[ble] told phone: sleeping until %lu\n",
                 (unsigned long)status.next_wake_epoch);
   /* The notify is queued to the controller, not delivered, and the next thing the
@@ -310,18 +324,34 @@ void ble_source_tick(const BleStatus &status) {
   }
 
   const bool connected = platform::ble_connected();
+  const uint32_t now = millis();
 
-  /* A fresh connection gets the board's whole story unprompted: what it holds, and
-   * how it is doing. The phone waits for the digests before deciding what to send,
-   * so volunteering them here is what makes an unchanged fortnight cost zero bytes. */
+  /* A fresh connection queues the digests: what the board holds. The phone waits
+   * for them, which is what makes an unchanged fortnight cost zero bytes. */
   if (connected && !g_was_connected) {
     g_send_digest = true;
-    send_status(status);
+    g_digest_repeat_until_ms = now + kDigestRepeatMs;
   }
   g_was_connected = connected;
 
-  if (connected && g_send_digest) {
+  if (!connected) {
+    g_status_sent = false;
+  } else if (!g_status_sent || now - g_last_status_ms >= kStatusResendMs) {
+    const bool first = !g_status_sent;
+    g_status_sent = send_status(status);
+    if (g_status_sent) {
+      g_last_status_ms = now;
+      if (first)
+        Serial.printf("[ble] status -> phone state=%u batt=%u%%\n",
+                      (unsigned)status.state, (unsigned)status.battery_pct);
+    }
+  }
+
+  if (connected && (g_send_digest ||
+                    (now < g_digest_repeat_until_ms &&
+                     now - g_last_digest_ms >= kDigestResendMs))) {
     g_send_digest = false;
+    g_last_digest_ms = now;
     for (uint8_t s = 0; s < kMaxSlots; s++) send_digest(s);
   }
 

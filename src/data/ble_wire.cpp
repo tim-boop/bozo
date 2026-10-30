@@ -211,6 +211,7 @@ size_t wire_encode_status(uint8_t *buf, size_t cap, const BleStatus &s) {
   // Appended tail, no version bump - see kStatusHeadBytes.
   buf[10] = (uint8_t)s.state;
   wr32(buf + 11, s.next_wake_epoch);
+  buf[15] = s.fw_patch;
   return kStatusBytes;
 }
 

@@ -1,10 +1,13 @@
 #include "platform/hal.h"
 
+#include <stdio.h>    // snprintf
+
 #include <Arduino.h>  // millis(), delay()
 #include <driver/gpio.h>
 
 #include "lvgl.h"
 #include "platform/epaper_config.h"
+#include "platform/panel_boot.h"
 #include "platform/port_display.h"
 #include "platform/port_lvgl.h"
 
@@ -37,7 +40,18 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
   EPD_DisplayPart();
   // EPD_DisplayPart() returns only once the panel reports idle, so by here the
   // image is physically settled and safe to sleep through. See hal.h.
-  s_flushes++;
+  s_flushes = s_flushes + 1;
+  // Bench timing only; a host is watching, so this write cannot stall the flush.
+  if ((bool)Serial) {
+    // One write, so this cannot split a [ledger] line printed by the loop task.
+    char line[64];
+    const int n = snprintf(
+        line, sizeof(line), "[panel] flush %lu done at %lums\n",
+        (unsigned long)s_flushes, (unsigned long)millis());
+    if (n > 0)
+      Serial.write((const uint8_t *)line,
+                   (size_t)(n < (int)sizeof(line) ? n : (int)sizeof(line)));
+  }
   lv_disp_flush_ready(disp);
 }
 
@@ -49,8 +63,13 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
 constexpr uint8_t kCmdDeepSleep = 0x10;
 constexpr uint8_t kDeepSleepMode1 = 0x01;
 
-void hal_init() {
-  PortLvgl_Start_Init();
+void hal_init_cold() {
+  panel_boot_cold();
+  Lvgl_PortInit(lvgl_flush_cb);
+}
+
+void hal_init_warm() {
+  panel_boot_warm();
   Lvgl_PortInit(lvgl_flush_cb);
 }
 

@@ -38,7 +38,26 @@ const PADDING = 6; // the hatch extends this far beyond the word's own ink, on e
 const HALO = 2; // clearance the hatch stops short of each letter's real outline, within that box.
 const MARGIN = 1; // antialiasing safety so the hatch's own edge doesn't clip against the canvas.
 
-export function Wordmark({ height }: { height: number }) {
+/* Everything a renderer needs to draw the mark at `height` dp, with no
+ * knowledge of the ratios above. Shared with components/splash.tsx, whose
+ * animated redraw must land on exactly this shape - duplicate the geometry
+ * there and the two marks drift apart. */
+export interface WordmarkGeometry {
+  width: number;
+  height: number;
+  /* The hatched patch (also the clip rect), canvas-relative. */
+  hatch: { x: number; y: number; w: number; h: number };
+  /* Hatch strokes, hatch-box-relative: a line from (cx, y1) to (cx, y2)
+   * rotated -45 about (cx, midY). Ordered left to right. */
+  lines: { cx: number; y1: number; y2: number }[];
+  midY: number;
+  lineLength: number;
+  /* Stroke width of the background-coloured halo behind the letters. */
+  haloWidth: number;
+  text: { x: number; y: number; fontSize: number; letterSpacing: number };
+}
+
+export function wordmarkGeometry(height: number): WordmarkGeometry {
   // The word's own ink bounds, relative to its (centre, baseline) draw anchor.
   const inkLeft = INK_LEFT_R * height;
   const inkTop = INK_TOP_R * height;
@@ -51,26 +70,51 @@ export function Wordmark({ height }: { height: number }) {
   const hatchW = inkW + 2 * PADDING;
   const hatchH = inkH + 2 * PADDING;
 
-  const w = hatchW + 2 * MARGIN;
-  const h = hatchH + 2 * MARGIN;
+  const width = hatchW + 2 * MARGIN;
+  const canvasH = hatchH + 2 * MARGIN;
   // The hatch box's top-left sits at (MARGIN, MARGIN); reversing that against
   // its own (centre, baseline)-relative bounds gives the text anchor point.
   const textX = MARGIN - hatchLeft;
   const textY = MARGIN - hatchTop;
 
-  const fontSize = FONT_SIZE_R * height;
-  const letterSpacing = LETTER_SPACING_R * height;
+  const midY = hatchH / 2;
+  const lineLength = hatchW + hatchH;
+  const count = Math.ceil((hatchW + hatchH) / HATCH_GAP) + 1;
+  const lines = Array.from({ length: count }, (_, i) => {
+    const cx = -hatchH / 2 + i * HATCH_GAP;
+    return { cx, y1: midY - lineLength / 2, y2: midY + lineLength / 2 };
+  });
+
+  return {
+    width,
+    height: canvasH,
+    hatch: { x: MARGIN, y: MARGIN, w: hatchW, h: hatchH },
+    lines,
+    midY,
+    lineLength,
+    haloWidth: HALO * 2,
+    text: {
+      x: textX,
+      y: textY,
+      fontSize: FONT_SIZE_R * height,
+      letterSpacing: LETTER_SPACING_R * height,
+    },
+  };
+}
+
+export function Wordmark({ height }: { height: number }) {
+  const g = wordmarkGeometry(height);
 
   return (
-    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+    <Svg width={g.width} height={g.height} viewBox={`0 0 ${g.width} ${g.height}`}>
       <Defs>
         <ClipPath id="wordmarkHatch">
-          <Rect x={MARGIN} y={MARGIN} width={hatchW} height={hatchH} />
+          <Rect x={g.hatch.x} y={g.hatch.y} width={g.hatch.w} height={g.hatch.h} />
         </ClipPath>
       </Defs>
 
       <G clipPath="url(#wordmarkHatch)">
-        <Hatch x={MARGIN} y={MARGIN} w={hatchW} h={hatchH} />
+        <Hatch x={g.hatch.x} y={g.hatch.y} lines={g.lines} midY={g.midY} />
       </G>
 
       {/* The halo: the same word, fattened by a stroke twice HALO wide (SVG
@@ -78,25 +122,25 @@ export function Wordmark({ height }: { height: number }) {
           the real letter edge) and painted in the page's own colour, which
           punches a letter-shaped hole in the hatch above. */}
       <StyledText
-        x={textX}
-        y={textY}
+        x={g.text.x}
+        y={g.text.y}
         textAnchor="middle"
         fontFamily="JetBrainsMono_700Bold"
-        fontSize={fontSize}
-        letterSpacing={letterSpacing}
+        fontSize={g.text.fontSize}
+        letterSpacing={g.text.letterSpacing}
         className="fill-background stroke-background"
-        strokeWidth={HALO * 2}>
+        strokeWidth={g.haloWidth}>
         bozo
       </StyledText>
 
       {/* The real letters, crisp, on top of the halo. */}
       <StyledText
-        x={textX}
-        y={textY}
+        x={g.text.x}
+        y={g.text.y}
         textAnchor="middle"
         fontFamily="JetBrainsMono_700Bold"
-        fontSize={fontSize}
-        letterSpacing={letterSpacing}
+        fontSize={g.text.fontSize}
+        letterSpacing={g.text.letterSpacing}
         className="fill-foreground">
         bozo
       </StyledText>
@@ -108,26 +152,31 @@ export function Wordmark({ height }: { height: number }) {
  * the mark and the device drawing below it read as the same material. Solid
  * ink rather than the glyph's muted, 30%-opacity case colour: this is the
  * logo, not a description of plastic. */
-function Hatch({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
-  const count = Math.ceil((w + h) / HATCH_GAP) + 1;
-  const length = w + h;
+function Hatch({
+  x,
+  y,
+  lines,
+  midY,
+}: {
+  x: number;
+  y: number;
+  lines: WordmarkGeometry['lines'];
+  midY: number;
+}) {
   return (
     <G transform={`translate(${x}, ${y})`}>
-      {Array.from({ length: count }, (_, i) => {
-        const cx = -h / 2 + i * HATCH_GAP;
-        return (
-          <InkLine
-            key={i}
-            x1={cx}
-            y1={h / 2 - length / 2}
-            x2={cx}
-            y2={h / 2 + length / 2}
-            transform={`rotate(-45 ${cx} ${h / 2})`}
-            className="stroke-foreground"
-            strokeWidth={HATCH_WEIGHT}
-          />
-        );
-      })}
+      {lines.map((line, i) => (
+        <InkLine
+          key={i}
+          x1={line.cx}
+          y1={line.y1}
+          x2={line.cx}
+          y2={line.y2}
+          transform={`rotate(-45 ${line.cx} ${midY})`}
+          className="stroke-foreground"
+          strokeWidth={HATCH_WEIGHT}
+        />
+      ))}
     </G>
   );
 }

@@ -13,5 +13,5 @@ import { Redirect } from 'expo-router';
  * A route that exists and immediately bounces to the screen the user started from
  * is the fix. Registered with `href: null` in _layout.tsx so it is never a tab. */
 export default function OAuthRedirect() {
-  return <Redirect href="/calendars" />;
+  return <Redirect href="/settings/accounts" />;
 }

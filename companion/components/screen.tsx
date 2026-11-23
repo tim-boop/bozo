@@ -1,8 +1,11 @@
+import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';
 import { useAccent } from '~/lib/accent';
 import { cn } from '~/lib/utils';
+import { useRouter } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import * as React from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /* Page chrome, composed from registry primitives rather than replacing them.
@@ -15,6 +18,7 @@ export function Screen({
   children,
   refreshing,
   onRefresh,
+  back,
 }: {
   /* Optional: a screen whose title says everything (the app's own name, "Set up
    * calendars") has nothing left for an eyebrow to add, and a line of metadata
@@ -32,9 +36,13 @@ export function Screen({
    * everywhere (go and ask the device), so it should look and sit the same too. */
   refreshing?: boolean;
   onRefresh?: () => void | Promise<unknown>;
+  /* The one pushed-screen affordance: the stack header stays hidden so a title is
+   * never said twice, and Android's hardware back is the only other way out. */
+  back?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useAccent();
+  const router = useRouter();
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -54,6 +62,18 @@ export function Screen({
       }
       showsVerticalScrollIndicator={false}>
       <View className="px-6">
+        {back ? (
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
+            accessibilityRole="button"
+            accessibilityLabel="Back to settings"
+            className="-ml-1 mb-3 flex-row items-center gap-1 self-start py-1 pr-3">
+            <Icon as={ChevronLeft} size={15} className="text-muted-foreground" />
+            <Text className="font-mono-md text-xs uppercase tracking-label text-muted-foreground">
+              Settings
+            </Text>
+          </Pressable>
+        ) : null}
         {eyebrow ? <SectionLabel>{eyebrow}</SectionLabel> : null}
         {titleElement ? (
           <View

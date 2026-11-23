@@ -100,6 +100,23 @@
 #define SPINE_THICKNESS NOW_ROW_HEIGHT
 #define LIST_LEFT       (SPINE_MARGIN + SPINE_THICKNESS + SPINE_MARGIN)
 
+// ---- Voice-note overlay ----------------------------------------------------
+/* Replaces the event list while a note is recorded, transcribed or read back.
+ * The header uses montserrat_16 like the pairing badge; the transcript body is
+ * montserrat_14 wrapped inside the content column. */
+#define NOTE_HEADER_FONT (&lv_font_montserrat_16)
+#define NOTE_BODY_FONT   UI_FONT
+#define NOTE_FOOT_FONT   (&lv_font_montserrat_8)
+#define NOTE_BODY_W      140
+#define NOTE_BODY_H      (6 * ROW_HEIGHT)
+#define NOTE_PAD_VER     10
+#define NOTE_GAP         5
+#define NOTE_DOT         7
+#define NOTE_WAVE_H      30
+#define NOTE_BAR_W       6
+#define NOTE_BAR_GAP     4
+#define NOTE_BAR_RADIUS  2
+
 /* Vertical budget: the event list gets PANEL_HEIGHT - STATUSBAR_AREA_H (= 184),
  * usable body = that - 2*BODY_PAD_VER = 180:
  *   earlier 10 + [8 plain rows @16 + 1 NOW @20 = 148] + later 10 + gaps (~10)

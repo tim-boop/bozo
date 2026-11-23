@@ -36,6 +36,7 @@ import type {
   DeviceStatus,
   WindowRequest,
 } from '../protocol/types.ts';
+import type { NoteSync } from './note-sync.ts';
 import type { BleTransport, SyncLog, SyncResult } from './transport.ts';
 
 export interface SyncOptions {
@@ -57,6 +58,8 @@ export interface SyncOptions {
   digestTimeoutMs?: number;
   /** How long to linger after the main write, catching REQUEST notifications. */
   lingerMs?: number;
+  /** Pulls any notes the board offers on this same connection. */
+  notes?: NoteSync;
   log?: SyncLog;
 }
 
@@ -74,6 +77,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
     scanTimeoutMs = 8000,
     digestTimeoutMs = 3000,
     lingerMs = 1500,
+    notes,
     log = () => {},
   } = opts;
 
@@ -114,7 +118,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
     await transport.connect(id);
     reached = true;
 
-    const inbox = new Inbox(log);
+    const inbox = new Inbox(log, notes);
     unsubscribe = await transport.subscribe((char, value) => inbox.accept(char, value));
 
     /* Config first: it carries the clock. A board that woke with a cold RTC is
@@ -165,6 +169,11 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       result.daysRequested += plan.window.days.length;
     }
 
+    /* Notes share this connection and often start arriving during the linger
+     * above. Finish them before disconnecting, or a chunk in flight is lost and
+     * the board keeps the note for the next wake. */
+    await notes?.settle();
+
     result.status = inbox.status;
     await transport.disconnect();
     const idle = result.daysSent === 0 && result.daysRequested === 0;
@@ -208,12 +217,16 @@ class Inbox {
   private requests: WindowRequest[] = [];
   status: DeviceStatus | null = null;
   private log: SyncLog;
+  private notes?: NoteSync;
 
-  constructor(log: SyncLog) {
+  constructor(log: SyncLog, notes?: NoteSync) {
     this.log = log;
+    this.notes = notes;
   }
 
   accept(char: string, value: Uint8Array) {
+    this.notes?.handleNotification(char, value);
+
     let asm = this.rx.get(char);
     if (!asm) this.rx.set(char, (asm = new Reassembler()));
 

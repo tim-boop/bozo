@@ -21,7 +21,7 @@
   :root {
     /* --- the pop. change this line, change the app. --- */
     --pop: 43 74% 46%;              /* mustard */
-    --pop-foreground: 0 0% 100%;    /* text ON the pop */
+    --pop-foreground: 0 0% 6%;      /* text ON the pop - mustard needs ink, not paper */
 
     --background: 0 0% 100%;        /* pure white. not 98%. */
     --foreground: 0 0% 4%;
@@ -38,21 +38,22 @@
     --primary: 0 0% 4%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 96%;
+    --secondary: 0 0% 94%;
     --secondary-foreground: 0 0% 4%;
 
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 42%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 38%;
 
-    --accent: 0 0% 96%;
+    --accent: 0 0% 94%;
     --accent-foreground: 0 0% 4%;
 
-    --destructive: 0 72% 45%;
+    --destructive: 0 70% 38%;
     --destructive-foreground: 0 0% 100%;
 
-    /* Hairlines. The only structure in the app. */
-    --border: 0 0% 89%;
-    --input: 0 0% 89%;
+    /* Hairlines. The only structure in the app, so they carry the contrast the
+     * fills no longer do: 78% reads at arm's length without becoming a rule. */
+    --border: 0 0% 78%;
+    --input: 0 0% 78%;
     --ring: 43 74% 46%;             /* focus uses the pop - the one place it earns it */
 
     --radius: 0.125rem;             /* 2px. effectively square. */
@@ -63,7 +64,7 @@
      * reproducing the e-paper's real black-on-white, because a white slab burning
      * a hole in a near-black page is a worse reading of the device than an
      * inverted one - and inverted, it reads as a terminal. */
-    --panel-case: 0 0% 72%;
+    --panel-case: 0 0% 62%;
   }
 
   .dark:root {
@@ -71,34 +72,34 @@
     --pop-foreground: 0 0% 6%;
 
     --background: 0 0% 5%;          /* near-black, not slate, not zinc */
-    --foreground: 0 0% 96%;
+    --foreground: 0 0% 97%;
 
     --card: 0 0% 5%;
-    --card-foreground: 0 0% 96%;
+    --card-foreground: 0 0% 97%;
     --popover: 0 0% 7%;
-    --popover-foreground: 0 0% 96%;
+    --popover-foreground: 0 0% 97%;
 
     --primary: 0 0% 96%;
     --primary-foreground: 0 0% 5%;
 
-    --secondary: 0 0% 11%;
-    --secondary-foreground: 0 0% 96%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 97%;
 
-    --muted: 0 0% 11%;
-    --muted-foreground: 0 0% 58%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 65%;
 
-    --accent: 0 0% 11%;
-    --accent-foreground: 0 0% 96%;
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 97%;
 
-    --destructive: 0 62% 52%;
+    --destructive: 0 65% 62%;
     --destructive-foreground: 0 0% 96%;
 
-    --border: 0 0% 16%;
-    --input: 0 0% 16%;
+    --border: 0 0% 28%;
+    --input: 0 0% 28%;
     --ring: 45 89% 56%;
 
     --radius: 0.125rem;
 
-    --panel-case: 0 0% 38%;
+    --panel-case: 0 0% 46%;
   }
 }

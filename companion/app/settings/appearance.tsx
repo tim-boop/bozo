@@ -12,7 +12,7 @@ export default function AppearanceScreen() {
   const isDark = scheme === 'dark';
 
   return (
-    <Screen title="Theme">
+    <Screen title="Appearance" back>
       <Section>
         <ToggleGroup
           type="single"

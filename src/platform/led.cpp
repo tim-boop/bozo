@@ -22,10 +22,25 @@ constexpr uint32_t kFlashPeriodMs = 5000;
  * Flip this one constant if a board revision wires it the other way. */
 constexpr int kOnLevel = 0;
 
+constexpr uint32_t kRecPeriodMs = 250;  // 4 Hz
+constexpr uint32_t kRecOnMs = 125;
+constexpr uint32_t kSavedMs = 600;
+constexpr uint32_t kErrorMs = 1000;
+constexpr uint32_t kErrorPeriodMs = 100;
+constexpr uint32_t kErrorOnMs = 50;
+
+enum class Signal { None, Saved, Error };
+
 bool g_ready = false;
 bool g_low_batt = false;
 bool g_lit = false;  // last physical state we wrote
 uint32_t g_period_start_ms = 0;
+
+bool g_recording = false;
+uint32_t g_record_start_ms = 0;
+
+Signal g_signal = Signal::None;
+uint32_t g_signal_start_ms = 0;
 
 void write_lit(bool lit) {
   if (lit == g_lit) return;  // no needless I2C traffic
@@ -45,8 +60,45 @@ void led_init() {
 
 void led_set_low_battery(bool low) { g_low_batt = low; }
 
+void led_set_recording(bool on) {
+  if (on == g_recording) return;
+  g_recording = on;
+  if (on) g_record_start_ms = millis();
+}
+
+void led_signal_saved() {
+  g_signal = Signal::Saved;
+  g_signal_start_ms = millis();
+}
+
+void led_signal_error() {
+  g_signal = Signal::Error;
+  g_signal_start_ms = millis();
+}
+
 void led_tick() {
   if (!g_ready) return;
+
+  if (g_recording) {
+    write_lit((millis() - g_record_start_ms) % kRecPeriodMs < kRecOnMs);
+    return;
+  }
+
+  if (g_signal != Signal::None) {
+    const uint32_t phase = millis() - g_signal_start_ms;
+    if (g_signal == Signal::Saved) {
+      if (phase < kSavedMs) {
+        write_lit(true);
+        return;
+      }
+    } else if (phase < kErrorMs) {
+      write_lit(phase % kErrorPeriodMs < kErrorOnMs);
+      return;
+    }
+    g_signal = Signal::None;
+    write_lit(false);
+    return;
+  }
 
   // Battery fine: hold the LED dark, nothing to signal.
   if (!g_low_batt) {

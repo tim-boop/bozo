@@ -24,9 +24,23 @@ code:
 | Screen | Components |
 |---|---|
 | `app/index.tsx` | card, avatar, badge, progress, separator, tabs, dropdown-menu, button, icon, text |
-| `app/pair.tsx` | card, badge, button, alert-dialog, input, label, separator, skeleton, icon, text |
-| `app/calendars.tsx` | card, switch, input, label, checkbox, separator, alert-dialog, badge, button, text |
-| `app/appearance.tsx` | toggle-group, text |
+| `app/slots.tsx` | card, switch, input, label, checkbox, separator, text |
+| `app/settings/index.tsx` | card, text (via settings-row) |
+| `app/settings/accounts.tsx` | card, badge, button, alert-dialog, input, label, text |
+| `app/settings/display.tsx` | card, badge, button, alert-dialog, input, label, separator, skeleton, icon, text |
+| `app/settings/transcription.tsx` | card, badge, button, alert-dialog, progress, radio-group, icon, text |
+| `app/settings/appearance.tsx` | toggle-group, text |
+| `app/notes.tsx` | card, button, alert-dialog, separator, icon, text |
+
+`components/settings-row.tsx` is the one local composition of a control: a
+`Pressable` + `Text` + `Icon` row, because the registry has no list item and the
+Settings hub needed four identical rows. It is not a Button — a nav row's hit
+target is the whole card width and its content is two different type roles. Keep
+it the only one; if a fifth shape appears, install a component instead.
+
+`components/note-waveform.tsx` is the other drawing, alongside `panel-glyph`: bars,
+a playhead and a play glyph, composed from `View`s and one `Icon` because the
+registry has no waveform and the shape is the audio, not a control.
 
 ## Adding more
 

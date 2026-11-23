@@ -1,10 +1,24 @@
 #ifndef UI_VIEW_MODEL_H
 #define UI_VIEW_MODEL_H
 
+#include <stdint.h>
+
 #include "model/day.h"
 #include "model/event.h"
 
 namespace ui {
+
+/* The voice-note overlay's lifecycle, as far as the renderer is concerned.
+ * `None` means the ordinary calendar, so every existing ViewModel use stays
+ * unchanged. The app owns the timing behind these stages. */
+enum class NoteStage : uint8_t {
+  None,
+  Recording,
+  Transcribing,
+  Transcript,
+  SavedOffline,
+  Error,
+};
 
 /* A plain description of exactly what to draw - no LVGL types, no calendar
  * source, no navigation object. The app builds this each render; screen_render
@@ -42,6 +56,13 @@ struct ViewModel {
    * is a small flag in the corner. Paging quickly through a few uncached days,
    * that reads as "my calendar is empty" rather than "hold on". */
   const char *placeholder;
+
+  /* Voice-note overlay. `None` draws the calendar as above; any other stage
+   * replaces the event list while the spine stays put. `note_body` is the
+   * transcript or a short status line, borrowed like every other pointer. */
+  NoteStage note_stage = NoteStage::None;
+  uint16_t note_seconds_max = 10;
+  const char *note_body = nullptr;
 };
 
 /* Everything the BLE build's pairing screen needs to draw - a separate struct

@@ -13,16 +13,11 @@ import {
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
-import { Checkbox } from '~/components/ui/checkbox';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Separator } from '~/components/ui/separator';
-import { Switch } from '~/components/ui/switch';
 import { Text } from '~/components/ui/text';
 import { isGoogleClientId } from '~/src/calendar/google-config';
-import type { SlotCalendar } from '~/src/calendar/catalog';
 import type { GoogleAccount } from '~/src/store/accounts';
-import type { SlotConfig } from '~/src/store/settings';
 import { useDevice } from '~/src/state/device';
 import { useFocusEffect } from 'expo-router';
 import * as React from 'react';
@@ -36,11 +31,8 @@ import { View } from 'react-native';
  * wondering where it is, which is exactly now. */
 const CALENDARS_STALE_MS = 6 * 60 * 60_000;
 
-export default function CalendarsScreen() {
+export default function AccountsScreen() {
   const {
-    settings,
-    updateSlot,
-    calendars,
     accounts,
     accountBusy,
     signIn,
@@ -76,8 +68,8 @@ export default function CalendarsScreen() {
   );
 
   return (
-    <Screen title="Set up calendars">
-      <Section label="Accounts">
+    <Screen title="Accounts" back>
+      <Section label={accounts.length > 0 ? 'Signed in' : undefined}>
         {accounts.map((account) => (
           <AccountCard
             key={account.id}
@@ -97,15 +89,12 @@ export default function CalendarsScreen() {
         />
       </Section>
 
-      {settings.slots.map((slot, i) => (
-        <SlotCard
-          key={i}
-          index={i}
-          slot={slot}
-          calendars={calendars}
-          onChange={(patch) => updateSlot(i, patch)}
-        />
-      ))}
+      <Section>
+        <Text className="font-mono text-xs leading-5 text-muted-foreground">
+          A slot merges whatever you tick on the Slots tab, so which calendar feeds
+          which spine label is chosen there, not here.
+        </Text>
+      </Section>
     </Screen>
   );
 }
@@ -286,83 +275,5 @@ function AddAccountCard({
         <Text className="mt-3 font-mono text-xs leading-5 text-muted-foreground">{error}</Text>
       ) : null}
     </Card>
-  );
-}
-
-function SlotCard({
-  index,
-  slot,
-  calendars,
-  onChange,
-}: {
-  index: number;
-  slot: SlotConfig;
-  calendars: SlotCalendar[];
-  onChange: (patch: Partial<SlotConfig>) => void;
-}) {
-  const toggleCalendar = (id: string) => {
-    const has = slot.calendarIds.includes(id);
-    onChange({
-      calendarIds: has ? slot.calendarIds.filter((x) => x !== id) : [...slot.calendarIds, id],
-    });
-  };
-
-  return (
-    <Section label={`Slot ${index + 1}`}>
-      <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-mono-md text-base text-foreground">
-            {slot.enabled ? slot.name : 'Not in use'}
-          </Text>
-          <Switch
-            checked={slot.enabled}
-            onCheckedChange={(enabled) => onChange({ enabled })}
-          />
-        </View>
-
-        <Separator className="my-4 bg-border" />
-
-        <View className="gap-2">
-          <Label>
-            <SectionLabel>Display name</SectionLabel>
-          </Label>
-          <Input
-            value={slot.name}
-            onChangeText={(name) => onChange({ name })}
-            placeholder="Family"
-            className="h-10 rounded-md border-border bg-background font-mono text-sm text-foreground"
-          />
-        </View>
-
-        <View className="mt-4 gap-2">
-          <Label>
-            <SectionLabel>Calendars</SectionLabel>
-          </Label>
-          {calendars.length === 0 ? (
-            <Text className="font-mono text-xs text-muted-foreground">
-              No calendars to show yet — sign in above.
-            </Text>
-          ) : (
-            <View className="gap-3">
-              {calendars.map((c) => (
-                <View key={c.id} className="flex-row items-center gap-3 py-1">
-                  <Checkbox
-                    checked={slot.calendarIds.includes(c.id)}
-                    onCheckedChange={() => toggleCalendar(c.id)}
-                    className="rounded-sm border-border"
-                  />
-                  <View className="flex-1">
-                    <Text className="font-mono text-sm text-foreground">{c.title}</Text>
-                    {c.source ? (
-                      <Text className="font-mono text-xs text-muted-foreground">{c.source}</Text>
-                    ) : null}
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      </Card>
-    </Section>
   );
 }

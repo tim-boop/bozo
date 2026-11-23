@@ -37,7 +37,7 @@ export interface GoogleAccount {
   /* The last refusal from Google, or null. Held rather than thrown away because a
    * revoked token is otherwise indistinguishable from an empty calendar: the days
    * simply stop changing, on a device whose whole point is that you do not look at
-   * it. The Calendars screen reads this. */
+   * it. The Accounts screen reads this. */
   authError: string | null;
 }
 

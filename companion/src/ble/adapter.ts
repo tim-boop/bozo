@@ -8,12 +8,13 @@
  * ble-plx speaks base64 for characteristic values; this file is where that stops.
  * Nothing above it sees a string. */
 
-import { BleManager, type Device, type Subscription } from 'react-native-ble-plx';
+import { BleErrorCode, BleManager, type Device, type Subscription } from 'react-native-ble-plx';
 import { Buffer } from 'buffer';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-native';
 
 import {
   CHAR_DIGEST,
+  CHAR_NOTE_UP,
   CHAR_REQUEST,
   CHAR_STATUS,
   FRAME_HEADER,
@@ -35,27 +36,51 @@ export async function bleState(): Promise<string> {
   return await bleManager().state();
 }
 
-/* Android 12+ (API 31) made BLUETOOTH_SCAN and BLUETOOTH_CONNECT runtime-requested
- * permissions - declaring them in the manifest (app.json already does) is not
- * enough. Without this, every scan fails with
- * BleManager reporting the adapter itself as "Unauthorized", which reads like a
- * Bluetooth problem and is actually a permissions one.
- *
- * iOS has no equivalent step: usage strings in Info.plist are enough and the OS
- * prompts on first use. Older Android (<31) covered BLE scanning under location
- * permission instead, which uses-permission-sdk-23 in the manifest still declares
- * for that case, and Android itself folds the prompt into "nearby devices" there. */
-export async function ensureBlePermission(): Promise<boolean> {
-  if (Platform.OS !== 'android' || Platform.Version < 31) return true;
-  const granted = await PermissionsAndroid.requestMultiple([
-    PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-    PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-  ]);
-  return (
-    granted[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] === PermissionsAndroid.RESULTS.GRANTED &&
-    granted[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] === PermissionsAndroid.RESULTS.GRANTED
-  );
+/** Android splits this by version: up to API 30 a scan needs ACCESS_FINE_LOCATION
+ *  (COARSE stopped being enough in Android 10), from 31 the runtime pair
+ *  BLUETOOTH_SCAN and BLUETOOTH_CONNECT. app.json declares scan neverForLocation,
+ *  so 31+ never asks for location. iOS prompts from Info.plist on first use. */
+export type BlePermission = 'granted' | 'denied' | 'blocked';
+
+const scanPermissions = (): Permission[] =>
+  Number(Platform.Version) >= 31
+    ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+    : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+
+/* 'blocked' is a one-shot signal. Android reports "don't ask again" in the same
+ * reply as a plain denial, and after that the dialog never reappears - so the one
+ * time it can be acted on is the moment it is returned. */
+export async function ensureBlePermission(): Promise<BlePermission> {
+  if (Platform.OS !== 'android') return 'granted';
+  const wanted = scanPermissions();
+  const granted = await PermissionsAndroid.requestMultiple(wanted);
+  const results = wanted.map((p) => granted[p]);
+  if (results.every((r) => r === PermissionsAndroid.RESULTS.GRANTED)) return 'granted';
+  return results.some((r) => r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? 'blocked' : 'denied';
 }
+
+/** The standing link reconnects by known id and never scans, so only CONNECT gates
+ *  it - and on API 30 and below nothing runtime-requested is needed at all. */
+export async function checkLinkPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return true;
+  return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
+}
+
+/** Says what the user has to change; the OS prompt is the only thing that can fix it. */
+export function blePermissionMessage(permission: BlePermission): string {
+  return permission === 'blocked'
+    ? 'Android has stopped asking. Allow Nearby devices (Android 12+) or Location (11 and older) in bozo’s app settings.'
+    : 'Bluetooth permission not granted';
+}
+
+/** bozo's own app info page, where a blocked permission is re-enabled by hand. */
+export const openBleSettings = (): Promise<void> => Linking.openSettings();
+
+/** The system location switch, which scanning on API 30 and below is also gated on. */
+export const openLocationSettings = (): Promise<void> =>
+  Platform.OS === 'android'
+    ? Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS')
+    : Promise.resolve();
 
 const toBytes = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));
 const toB64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
@@ -99,9 +124,8 @@ export class BlePlxTransport implements BleTransport {
    * inside the window. Filtering by UUID rather than by name because the name is
    * cosmetic and a user could plausibly have two boards. */
   async scan(timeoutMs: number): Promise<FoundDevice | null> {
-    if (!(await ensureBlePermission())) {
-      throw new Error('Bluetooth permission not granted');
-    }
+    const permission = await ensureBlePermission();
+    if (permission !== 'granted') throw new Error(blePermissionMessage(permission));
     const bt = bleManager();
     const state = await bt.state();
     if (state !== 'PoweredOn') {
@@ -123,7 +147,13 @@ export class BlePlxTransport implements BleTransport {
       const timer = setTimeout(() => finish(best), timeoutMs);
 
       bt.startDeviceScan([SERVICE_UUID], { allowDuplicates: false }, (err, dev) => {
-        if (err) return finish(null, new Error(err.message));
+        if (err) {
+          return finish(null, new Error(
+            err.errorCode === BleErrorCode.LocationServicesDisabled
+              ? 'Location is off. Android 11 and older need it on to scan for Bluetooth.'
+              : err.message,
+          ));
+        }
         if (!dev) return;
         const found: FoundDevice = { id: dev.id, name: dev.name ?? dev.localName, rssi: dev.rssi };
         if (best === null || (found.rssi ?? -999) > (best.rssi ?? -999)) best = found;
@@ -149,12 +179,23 @@ export class BlePlxTransport implements BleTransport {
      * rejects a duplicate connect to an already-connected device, and the failure
      * used to come back as a plain connect error that read like the board was
      * missing. */
+    /* Android caches a peripheral's services across firmware updates. Without
+     * this, a characteristic added after pairing reads "not found" until the
+     * phone's Bluetooth is toggled - exactly how NoteUp failed first. */
     const existing = (await bt.connectedDevices([SERVICE_UUID])).find((d) => d.id === deviceId);
     const dev = existing
       ? existing
       : opts.autoConnect
-        ? await bt.connectToDevice(deviceId, { autoConnect: true, requestMTU: 247 })
-        : await bt.connectToDevice(deviceId, { requestMTU: 247, timeout: 10000 });
+        ? await bt.connectToDevice(deviceId, {
+            autoConnect: true,
+            requestMTU: 247,
+            refreshGatt: 'OnConnected',
+          })
+        : await bt.connectToDevice(deviceId, {
+            requestMTU: 247,
+            timeout: 10000,
+            refreshGatt: 'OnConnected',
+          });
     this.ownsConnection = !existing;
     if (existing) this.log('joined the standing link');
     await dev.discoverAllServicesAndCharacteristics();
@@ -181,7 +222,7 @@ export class BlePlxTransport implements BleTransport {
 
   async subscribe(handler: NotifyHandler): Promise<() => void> {
     const dev = this.requireDevice();
-    for (const uuid of [CHAR_DIGEST, CHAR_REQUEST, CHAR_STATUS]) {
+    for (const uuid of [CHAR_DIGEST, CHAR_REQUEST, CHAR_STATUS, CHAR_NOTE_UP]) {
       const sub = dev.monitorCharacteristicForService(
         SERVICE_UUID,
         uuid,
@@ -243,7 +284,13 @@ export class BlePlxTransport implements BleTransport {
 
 const short = (uuid: string) => uuid.slice(0, 8);
 
-/* Continuous scan for the Pair screen, which wants to SHOW every board it can see
+/** A failed scan, split into what to say and where the user can fix it. */
+export interface BleScanProblem {
+  message: string;
+  fix: 'settings' | 'location' | null;
+}
+
+/* Continuous scan for the Display screen, which wants to SHOW every board it can see
  * rather than pick one. Separate from BlePlxTransport.scan() on purpose: that one
  * exists to end a scan as fast as possible because it is spending the board's
  * advertise window, and this one exists to keep looking while a human decides.
@@ -252,22 +299,28 @@ const short = (uuid: string) => uuid.slice(0, 8);
  * phone's radio up. */
 export function scanForDevices(
   onFound: (d: FoundDevice) => void,
-  onError?: (message: string) => void,
+  onError?: (problem: BleScanProblem) => void,
 ): () => void {
   const bt = bleManager();
   let stopped = false;
 
   // Permission check is async; the scan itself cannot start until it resolves, but
   // the caller gets its stop function back immediately regardless.
-  void ensureBlePermission().then((ok) => {
+  void ensureBlePermission().then((permission) => {
     if (stopped) return;
-    if (!ok) {
-      onError?.('Bluetooth permission not granted');
+    if (permission !== 'granted') {
+      onError?.({
+        message: blePermissionMessage(permission),
+        fix: permission === 'blocked' ? 'settings' : null,
+      });
       return;
     }
     bt.startDeviceScan([SERVICE_UUID], { allowDuplicates: true }, (err, dev) => {
       if (err) {
-        onError?.(err.message);
+        onError?.({
+          message: err.message,
+          fix: err.errorCode === BleErrorCode.LocationServicesDisabled ? 'location' : null,
+        });
         return;
       }
       if (!dev) return;

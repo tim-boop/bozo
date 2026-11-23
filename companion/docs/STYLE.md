@@ -46,7 +46,7 @@ component with `--overwrite`, **strip them again** — see
 value in the app; everything else is ink, paper, or a hairline.
 
 **Change it in one place:** `lib/accent.tsx`. Five presets ship (Mustard, Rust,
-Sage, Cobalt, Magenta) and the Theme screen swaps them at runtime via NativeWind's
+Sage, Cobalt, Magenta) and the Appearance screen swaps them at runtime via NativeWind's
 `vars()`. Each preset carries a **light and a dark value** — the same hue needs
 more lightness once the ground inverts. Never define a pop for one scheme only.
 
@@ -59,6 +59,9 @@ An exhaustive whitelist. If your case is not here, the answer is ink.
 - The **confirming action** in a destructive-or-not dialog
 - The **active tab** indicator
 - **Focus rings** (`--ring`)
+- The **playhead** in a note's waveform — the one line that says where the
+  recording has reached. A note card has no other control to colour, and playback
+  position is a state the device cannot express at all.
 - The Today screen's **board-state badge** and **battery bar**, at every
   state and every level - not just a failure or a low cell. `lib/board.ts`'s
   own reasoning still holds (asleep is normal; only a genuine failure is worth
@@ -170,7 +173,7 @@ calendar companion that springs is a toy.
 5. Count your type sizes. More than three on one screen is probably wrong.
 6. Grep your diff for `shadow-`, `rounded-xl`, `rounded-full`, `bg-gray`,
    `bg-zinc`, `#`, and `font-semibold`. All are smells; most are bugs.
-7. Check both schemes. The Theme screen toggles them.
+7. Check both schemes. Settings > Appearance toggles them.
 
 ## The two exceptions: the panel glyph and the wordmark
 
@@ -181,10 +184,10 @@ it has to pass. It breaks two rules above on purpose, and only it and the wordma
 below may:
 
 - **Hand-composed**, because the registry has no "picture of a circuit board".
-- **Its own units.** The case is millimetres (converted at 160 dp per inch, the
-  one number to trim if a board reads large on the glass); the screen is panel
-  pixels copied from `../src/ui/theme.h`, with 200 of them spanning the 27.80 mm
-  of glass. The app's five type sizes describe app text.
+- **Its own units.** The case is millimetres (converted through the panel's real
+  dpi where Android reports one, falling back to 160 dp per inch where it does not);
+  the screen is panel pixels copied from `../src/ui/theme.h`, with 200 of them
+  spanning the 27.80 mm of glass. The app's five type sizes describe app text.
 
 It is drawn as a section view: the housing hatched at 45°, the pocket the screen
 sits in left plain, then the screen. Three surfaces, three treatments, which is how

@@ -86,7 +86,7 @@ export default function TodayScreen() {
                   <DropdownMenuItem onPress={() => void sync()}>
                     <Text className="font-mono text-sm">Sync now</Text>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onPress={() => router.push('/pair')}>
+                  <DropdownMenuItem onPress={() => router.push('/settings/display')}>
                     <Text className="font-mono text-sm">Pair a different display</Text>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -123,7 +123,7 @@ export default function TodayScreen() {
             title="No display paired"
             body="Wake your display with either button, then pair it."
             action="Pair"
-            onPress={() => router.push('/pair')}
+            onPress={() => router.push('/settings/display')}
           />
         )}
       </Section>

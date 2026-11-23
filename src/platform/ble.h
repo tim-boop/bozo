@@ -36,6 +36,8 @@ enum class BleChannel : uint8_t {
   Status = 0x03,   // notify  device -> phone : battery / firmware / active slot
   Config = 0x04,   // write   phone  -> device: the clock and the slot names
   Digest = 0x05,   // notify  device -> phone : the hashes we already hold
+  NoteUp = 0x06,   // notify  device -> phone : note manifest and audio chunks
+  NoteDown = 0x07, // write   phone  -> device: chunk requests, ACK, transcript
 };
 
 /* The largest message either direction: MAX_WINDOW_BYTES (2048) plus the 10-byte

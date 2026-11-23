@@ -17,7 +17,7 @@ import {
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { CalendarDays, Palette, Radio, Layers } from 'lucide-react-native';
+import { CalendarDays, Mic, Settings, Layers } from 'lucide-react-native';
 import { colorScheme, useColorScheme } from 'nativewind';
 import { PortalHost } from '@rn-primitives/portal';
 import * as React from 'react';
@@ -122,16 +122,16 @@ function TabShell({ isDark }: { isDark: boolean }) {
         options={{ title: 'Today', tabBarIcon: ({ color }) => <CalendarDays color={color} size={18} /> }}
       />
       <Tabs.Screen
-        name="calendars"
+        name="notes"
+        options={{ title: 'Notes', tabBarIcon: ({ color }) => <Mic color={color} size={18} /> }}
+      />
+      <Tabs.Screen
+        name="slots"
         options={{ title: 'Slots', tabBarIcon: ({ color }) => <Layers color={color} size={18} /> }}
       />
       <Tabs.Screen
-        name="pair"
-        options={{ title: 'Pair', tabBarIcon: ({ color }) => <Radio color={color} size={18} /> }}
-      />
-      <Tabs.Screen
-        name="appearance"
-        options={{ title: 'Theme', tabBarIcon: ({ color }) => <Palette color={color} size={18} /> }}
+        name="settings"
+        options={{ title: 'Settings', tabBarIcon: ({ color }) => <Settings color={color} size={18} /> }}
       />
       {/* The OAuth landing route. `href: null` keeps it out of the tab bar - it is a
           destination for the browser, not for a person. Without the route declared

@@ -52,6 +52,8 @@ export interface Settings {
   phoneName: string | null;
   slots: SlotConfig[];
   accentId: string;
+  /** Which local ASR model transcribes a pulled note. See notes/asr/registry.ts. */
+  asrModelId: string;
   /** Sync on foreground transition. */
   autoSync: boolean;
   /** Run the foreground service so the board can request days on demand. */
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { name: 'Slot 2', calendarIds: [], enabled: false },
   ],
   accentId: 'mustard',
+  asrModelId: 'stub',
   autoSync: true,
   backgroundSync: true,
 };
@@ -116,6 +119,10 @@ function normalise(raw: Partial<Settings>): Settings {
     phoneName: typeof raw.phoneName === 'string' ? raw.phoneName : null,
     slots,
     accentId: typeof raw.accentId === 'string' ? raw.accentId : DEFAULT_SETTINGS.accentId,
+    /* Unknown ids are kept here and fall back to stub in the registry, so a
+     * removed model cannot strand an old settings document. */
+    asrModelId:
+      typeof raw.asrModelId === 'string' ? raw.asrModelId : DEFAULT_SETTINGS.asrModelId,
     // Not `raw.x ?? true`: a document written while these were switches can hold
     // an explicit false, and there is no longer a switch to undo it with.
     autoSync: true,

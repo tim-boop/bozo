@@ -33,6 +33,7 @@
 import {
   CHAR_CONFIG,
   CHAR_DIGEST,
+  CHAR_NOTE_UP,
   CHAR_REQUEST,
   CHAR_STATUS,
   CHAR_WINDOW,
@@ -53,7 +54,9 @@ import { makeReader } from '../calendar/make-reader.ts';
 import { BoardState } from '../protocol/types.ts';
 import type { CalDate, DeviceDigest, DeviceStatus } from '../protocol/types.ts';
 import { setLinkNotification, stopLinkService } from '../../modules/ble-link';
-import { BlePlxTransport, bleState } from './adapter.ts';
+import { setActiveModelId } from '../notes/asr/registry.ts';
+import { BlePlxTransport, bleState, checkLinkPermission } from './adapter.ts';
+import { createDeviceNotePuller } from './note-host.ts';
 import type { BleTransport } from './transport.ts';
 import { saveBoardStatus } from '../store/boardstatus.ts';
 import { saveLastSync } from '../store/lastsync.ts';
@@ -160,10 +163,18 @@ async function loop(): Promise<void> {
   while (running) {
     try {
       const settings = await loadSettings();
+      setActiveModelId(settings.asrModelId);
       if (!settings.deviceId) {
         log('no board paired; standing down');
         standDown = true;
         break;
+      }
+      /* No activity exists here to show a permission dialog from, so this only
+       * checks - and it must come before the state read, which needs
+       * BLUETOOTH_CONNECT on Android 31+. Scanning is not this path's business. */
+      if (!(await checkLinkPermission())) {
+        await sleep(REARM_MS);
+        continue;
       }
       if ((await bleState()) !== 'PoweredOn') {
         await sleep(REARM_MS);
@@ -224,6 +235,8 @@ async function session(deviceId: string): Promise<void> {
     // autoConnect: waits, without a deadline, for the board's next advertisement.
     await transport.connect(deviceId, { autoConnect: true });
 
+    const notes = createDeviceNotePuller(transport, log);
+
     offDisconnect = transport.onDisconnected(() => {
       live = false;
       mark(LinkEvent.Disconnected, 'it sleeps on its own schedule');
@@ -237,6 +250,11 @@ async function session(deviceId: string): Promise<void> {
     });
 
     unsubscribe = await transport.subscribe((char, value) => {
+      if (char === CHAR_NOTE_UP) {
+        notes.handleNotification(char, value);
+        return;
+      }
+
       let asm = rx.get(char);
       if (!asm) rx.set(char, (asm = new Reassembler()));
       let done;

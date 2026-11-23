@@ -7,8 +7,10 @@
 #include "app/panel.h"
 #include "app/power.h"
 #include "app/power_ledger.h"
+#include "app/record.h"
 #include "app/view.h"
 #include "data/ble_source.h"
+#include "data/note_link.h"
 #include "data/registry.h"
 #include "data/source.h"
 #include "input/buttons.h"
@@ -87,6 +89,9 @@ bool bring_up_panel(const platform::WakeCause cause) {
         "display (the vendored BUSY wait would hang forever). Deep "
         "sleeping %us to retry.\n",
         kPanelAttempts, (unsigned)kPanelFaultSleepSec);
+    // Flush and close the note before the CPU stops; otherwise the FAT file is
+    // left half-written for the whole retry window.
+    record_stop();
     Serial.flush();
     delay(50);
     platform::sleep_enter_deep(kPanelFaultSleepSec); // never returns
@@ -154,19 +159,32 @@ void begin() {
   platform::power_rail_probe();
 #endif
 
+  // Buttons and LED must be ready before the panel: a wake-to-record hold has
+  // to open the mic before the slow refresh.
+  platform::led_init();
+  platform::battery_init();
+  input::buttons_init();
+
+  const bool record_first =
+      cause == platform::WakeCause::Button && input::pwr_pressed();
+  uint32_t t_audio = millis();
+  if (record_first) {
+    platform::audio_init(/*self_test=*/false);
+    t_audio = millis();
+    if (!record_start()) Serial.println("[record] wake capture did not start");
+    input::buttons_suppress_current_press();
+  }
+
   const bool warm_panel = bring_up_panel(cause);
   const uint32_t t_panel = millis();
 
   // Best-effort; must not block the display.
-  platform::audio_init();
-  const uint32_t t_audio = millis();
-
-  // After audio: the LED shares the TCA9554 expander with it.
-  platform::led_init();
-  platform::battery_init();
+  if (!record_first) {
+    platform::audio_init();
+    t_audio = millis();
+  }
 
   data::registry_init();
-  input::buttons_init();
 
   // A true power-off resets the internal RTC; restore the last synced epoch from
   // flash so the first paint shows the right day - the phone corrects it later.
@@ -240,9 +258,10 @@ void begin() {
   view_set_async(true);
 
   // Discard the wake press before tick() polls, or its release reads as a tap;
-  // the window is only a backstop. PowerOff stays reachable by design.
+  // the window is only a backstop. A record-first wake keeps its hold alive via
+  // buttons_suppress_current_press() instead.
   if (cause == platform::WakeCause::Button) {
-    input::buttons_reset();
+    if (!record_first) input::buttons_reset();
     g_ignore_intents_until_ms = millis() + kWakeSwallowMs;
   }
 
@@ -265,9 +284,34 @@ void tick() {
     // PowerOff is not a nav step - intercept it before the pure state machine
     // (and never swallow it - it's a deliberate long hold, not the wake press).
     if (it == input::Intent::PowerOff) {
+      record_stop();
       power_shutdown("OFF");
       return; // on battery we never get here; on USB just stop this tick
     }
+    // Reading a transcript, either button dismisses it instead of navigating.
+    // PowerOff is still deliberate enough to win (handled above).
+    if (record_ui_state() == ui::NoteStage::Transcript &&
+        it != input::Intent::RecordStop) {
+      record_dismiss_ui();
+      power_note_activity();
+      continue;
+    }
+    if (it == input::Intent::RecordStart) {
+      if (record_start()) panel_mark_dirty();
+      power_note_activity();
+      power_set_interactive(true);
+      continue;
+    }
+    if (it == input::Intent::RecordStop) {
+      record_stop();
+      panel_mark_dirty();
+      power_note_activity();
+      continue;
+    }
+    // The overlay owns the screen until its own state machine ends it; calendar
+    // navigation would only queue a repaint of the same note card.
+    if (record_ui_state() != ui::NoteStage::None)
+      continue;
     if (millis() < g_ignore_intents_until_ms)
       continue;
     if (nav_apply(g_nav, it, view_make_bounds(g_nav)))
@@ -283,12 +327,20 @@ void tick() {
 
   data::ble_source_tick(power_ble_status(g_nav));
 
+  data::NoteTranscript transcript;
+  if (data::note_link_take_transcript(&transcript)) {
+    record_set_transcript(transcript.text, transcript.status);
+    power_note_activity();
+  }
+
   // Keyed on traffic, not connection: a phone that silently went away would
   // otherwise hold the board awake until the cell was flat.
   if (millis() - platform::ble_last_activity_ms() < 3000u)
     power_note_activity();
 
-  if (g_nav.axis == Axis::Pairing) {
+  const bool note_active = record_ui_state() != ui::NoteStage::None;
+
+  if (g_nav.axis == Axis::Pairing && !note_active) {
     // Hold the idle timer open on the pairing axis.
     power_note_activity();
     if (view_pairing_poll(g_nav))
@@ -296,17 +348,20 @@ void tick() {
   }
 
   // An arriving fetch is not a user interaction, so this must not re-arm the
-  // activity window; deliberately not gated on `changed`.
-  view_poll_arrival(g_nav);
+  // activity window; deliberately not gated on `changed`. It also must not
+  // repaint over a note card that is deliberately static on e-paper.
+  if (!note_active)
+    view_poll_arrival(g_nav);
 
   // A sync can shrink the window; don't leave the axis on EVT.
-  if (nav_settle(g_nav, view_make_bounds(g_nav)))
+  if (!note_active && nav_settle(g_nav, view_make_bounds(g_nav)))
     panel_mark_dirty();
 
   // The one place the interactive path touches LVGL; last, so a burst of
   // presses collapses into one refresh at the day the user actually reached.
   view_paint_if_dirty(g_nav);
 
+  record_tick(); // finalises the note at 10s while B is still held
   power_battery_tick();
   platform::led_tick();
   ledger_tick();

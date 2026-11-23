@@ -25,6 +25,8 @@ constexpr char kRequestUuid[] = "e2705e58-d9ed-4f68-b51a-689951e41ad0";
 constexpr char kStatusUuid[] = "b7054d4c-bb3b-4e06-9f10-0c23eb3655fc";
 constexpr char kConfigUuid[] = "a3e08259-ba7e-48a5-a941-2fb3913f4697";
 constexpr char kDigestUuid[] = "8ad47edb-2960-408a-bbfc-e1c2b8573d37";
+constexpr char kNoteUpUuid[] = "c4f19a10-7b2e-46b9-8f41-91d3a8e41006";
+constexpr char kNoteDownUuid[] = "c4f19a11-7b2e-46b9-8f41-91d3a8e41007";
 
 /* Frame header: opcode, flags, seq, reserved. The reserved byte is what keeps the
  * payload 4-byte aligned, so the C6 can memcpy out of it without a fixup. */
@@ -39,6 +41,7 @@ BLEServer *g_server = nullptr;
 BLECharacteristic *g_request = nullptr;
 BLECharacteristic *g_status = nullptr;
 BLECharacteristic *g_digest = nullptr;
+BLECharacteristic *g_note_up = nullptr;
 
 BleInboundFn g_inbound = nullptr;
 bool g_up = false;
@@ -170,6 +173,7 @@ class WriteSink : public BLECharacteristicCallbacks {
 
 WriteSink g_window_sink(BleChannel::Window);
 WriteSink g_config_sink(BleChannel::Config);
+WriteSink g_note_down_sink(BleChannel::NoteDown);
 
 /* Diagnostic only: the vendored BLE library stays silent about the SM
  * (pairing/bonding) handshake unless a BLESecurityCallbacks instance is
@@ -283,7 +287,8 @@ BLECharacteristic *chan_char(BleChannel ch) {
     case BleChannel::Request: return g_request;
     case BleChannel::Status: return g_status;
     case BleChannel::Digest: return g_digest;
-    default: return nullptr;  // Window / Config are inbound-only
+    case BleChannel::NoteUp: return g_note_up;
+    default: return nullptr;  // Window / Config / NoteDown are inbound-only
   }
 }
 
@@ -330,9 +335,15 @@ bool ble_begin(const char *device_name, BleInboundFn on_message) {
                        BLECharacteristic::PROPERTY_WRITE_ENC);
   config->setCallbacks(&g_config_sink);
 
+  BLECharacteristic *note_down = svc->createCharacteristic(
+      kNoteDownUuid, BLECharacteristic::PROPERTY_WRITE |
+                         BLECharacteristic::PROPERTY_WRITE_ENC);
+  note_down->setCallbacks(&g_note_down_sink);
+
   g_request = svc->createCharacteristic(kRequestUuid, BLECharacteristic::PROPERTY_NOTIFY);
   g_status = svc->createCharacteristic(kStatusUuid, BLECharacteristic::PROPERTY_NOTIFY);
   g_digest = svc->createCharacteristic(kDigestUuid, BLECharacteristic::PROPERTY_NOTIFY);
+  g_note_up = svc->createCharacteristic(kNoteUpUuid, BLECharacteristic::PROPERTY_NOTIFY);
 
   svc->start();
 
@@ -385,7 +396,7 @@ void ble_end() {
   BLEDevice::deinit(true);
   g_stopping = false;
   g_server = nullptr;
-  g_request = g_status = g_digest = nullptr;
+  g_request = g_status = g_digest = g_note_up = nullptr;
   Serial.println("[ble] controller down");
 }
 

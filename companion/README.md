@@ -44,13 +44,20 @@ one that never finishes.
 ## Layout
 
 ```
-app/                  four screens, on real data
+app/                  four tabs, on real data
   index.tsx           device status + the panel itself, drawn to scale
-  calendars.tsx       the two slots, and the Google accounts feeding them
-  pair.tsx            the connected display, and BLE pairing
-  appearance.tsx      light / dark + the pop picker, live
+  notes.tsx           notes pulled off the board, with their transcripts
+  slots.tsx           the two spine labels, and the calendars feeding each
+  settings/           a hub, and one screen per area behind it
+    index.tsx           Accounts / Display / Transcription / Appearance, at a glance
+    accounts.tsx        the Google accounts signed into this app
+    display.tsx         the connected display, and BLE pairing
+    transcription.tsx   which on-device model transcribes notes
+    appearance.tsx      light / dark + the pop picker, live
 components/ui/        27 components from the reusables registry — you own these
 components/screen.tsx page chrome: Screen / Section / SectionLabel
+components/settings-row.tsx  one settings area as one tappable line
+components/note-waveform.tsx  a note's bars and playhead, drawn from its peaks
 components/panel-glyph.tsx  the board at life size — millimetres for the case,
                       panel pixels for the screen
 lib/accent.tsx        the pop presets + the runtime vars() swap

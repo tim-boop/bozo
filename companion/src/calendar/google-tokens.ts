@@ -74,7 +74,7 @@ async function mint(accountId: string): Promise<string> {
   } catch (err) {
     if (err instanceof GoogleAuthError) {
       /* Drop the dead token rather than keep retrying it. The account ROW stays, so
-       * the Calendars screen can say which account needs signing in again - an
+       * the Accounts screen can say which account needs signing in again - an
        * account that silently vanished would be the worse failure. */
       await deleteRefreshToken(accountId);
       await patchAccount(accountId, { authError: err.message });

@@ -4,6 +4,7 @@
  * Clipped to the word's pre-measured ink bounds plus PADDING, with a background-
  * coloured stroke halo so the hatch stops short of the glyph outlines. */
 import { GAP_MM as HATCH_GAP_MM, WEIGHT as HATCH_WEIGHT } from '~/components/hatch-weight';
+import { mm } from '~/components/mm';
 import { cssInterop } from 'nativewind';
 import * as React from 'react';
 import Svg, { ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
@@ -33,7 +34,7 @@ const INK_TOP_R = -0.5566; // top edge (the "b" ascender), relative to the basel
 const INK_W_R = 1.6279;
 const INK_H_R = 0.5643;
 
-const HATCH_GAP = HATCH_GAP_MM * (160 / 25.4); // panel-glyph.tsx's own spacing, converted once, unscaled.
+const HATCH_GAP = mm(HATCH_GAP_MM); // unscaled: the hatch does not grow with the word.
 const PADDING = 6; // the hatch extends this far beyond the word's own ink, on every side.
 const HALO = 2; // clearance the hatch stops short of each letter's real outline, within that box.
 const MARGIN = 1; // antialiasing safety so the hatch's own edge doesn't clip against the canvas.

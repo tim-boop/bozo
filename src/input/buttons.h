@@ -11,7 +11,8 @@ namespace input {
  *
  * Mapping:
  *   Button A  tap  -> Prev        Button A  hold -> CycleAxis
- *   Button B  tap  -> Next        Button B  hold (~2s) -> PowerOff */
+ *   Button B  tap  -> Next        Button B  hold (~500ms) -> RecordStart/Stop
+ *   A + B     hold (~1.5s) -> PowerOff */
 void buttons_init();
 
 /* Poll the buttons; call frequently from the main loop (drives debouncing and
@@ -29,6 +30,14 @@ bool buttons_next(Intent *out);
  * this reliably - whether the press is still down when tick() first runs depends
  * on how long boot took - so the wake path calls this instead, which is exact. */
 void buttons_reset();
+
+/* Ignore the press that woke the board until both buttons are released. Safe to
+ * call before the first buttons_poll(); the A+B chord stays live throughout. */
+void buttons_suppress_current_press();
+
+/* True while Button B (PWR) is physically held. Read directly so the record
+ * task can stop capture without waiting for OneButton's polling. */
+bool pwr_pressed();
 
 /* True when NEITHER button has anything in progress - nothing down, no click
  * waiting to see if a second one follows, no hold being timed.

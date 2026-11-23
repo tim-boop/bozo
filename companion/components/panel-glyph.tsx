@@ -24,6 +24,7 @@
  */
 
 import { GAP_MM as HATCH_GAP_MM, WEIGHT as HATCH_WEIGHT } from '~/components/hatch-weight';
+import { mm } from '~/components/mm';
 import { Text } from '~/components/ui/text';
 import type { CalEvent } from '~/src/protocol/types';
 import * as React from 'react';
@@ -69,13 +70,6 @@ const MM_LIP = 1.8;
  * ratio picked was wrong, so this no longer moves when the hatch weight is
  * tuned. */
 const LINE = 1;
-
-/* A dp is defined as 1/160", so this is exact by definition - and near enough in
- * practice, since a phone's reported density is within a percent or two of its
- * real one. If a board laid on the glass reads consistently large or small, this
- * is the single number to trim. */
-const DP_PER_MM = 160 / 25.4;
-const mm = (n: number) => n * DP_PER_MM;
 
 /* ---- the screen, in panel pixels, from src/ui/theme.h -------------------- */
 const PANEL = 200;

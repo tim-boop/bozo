@@ -54,6 +54,46 @@ export function agoEpoch(epoch: number | undefined | null): string {
   return ago(epoch * 1000);
 }
 
+/* A note's capture time, in the two parts the card weights differently: the day as
+ * a word while it is still recent ("Today", "Yesterday", "Mon"), then the clock in
+ * the panel's own spelling - "10:30a", no leading zero. Two runs, no separator
+ * glyph: the card sets them apart with type, not punctuation. The caller uppercases
+ * the label; returning it in sentence case keeps this function readable. */
+export function noteStamp(
+  epochSec: number,
+  now = new Date()
+): { label: string; time: string } {
+  const d = new Date(epochSec * 1000);
+  return { label: noteDay(d, now), time: noteClock(d) };
+}
+
+/** The day a note belongs to, in the same words the stamp uses - so a note list
+ * grouped by this reads "Today", "Yesterday", "Mon", "6 Oct" and nowhere else. */
+export function noteDayLabel(epochSec: number, now = new Date()): string {
+  return noteDay(new Date(epochSec * 1000), now);
+}
+
+function noteDay(d: Date, now: Date): string {
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  // Rounded, because a DST change makes a "day" 23 or 25 hours long.
+  const days = Math.round((midnight(now) - midnight(d)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days > 1 && days < 7) return WEEKDAYS[d.getDay()]!.slice(0, 3);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
+}
+
+function noteClock(d: Date): string {
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${h % 12 || 12}:${m}${h < 12 ? 'a' : 'p'}`;
+}
+
+/** How long the recording runs: "6s". Never "0s" - a note that exists took time. */
+export function noteLength(durationMs: number): string {
+  return `${Math.max(1, Math.round(durationMs / 1000))}s`;
+}
+
 /** Index of the event happening now, or -1. Mirrors model::current_index. */
 export function currentIndex(startMins: number[], nowMin: number): number {
   let found = -1;

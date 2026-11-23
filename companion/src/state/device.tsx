@@ -8,7 +8,12 @@
 import * as React from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
-import { BlePlxTransport, bleState } from '../ble/adapter.ts';
+import {
+  BlePlxTransport,
+  blePermissionMessage,
+  bleState,
+  ensureBlePermission,
+} from '../ble/adapter.ts';
 import {
   linkBatteryOptimised,
   linkServiceRunning,
@@ -17,7 +22,9 @@ import {
   stopLinkService,
 } from '../../modules/ble-link';
 import { stopLink } from '../ble/link.ts';
+import { createDeviceNotePuller } from '../ble/note-host.ts';
 import { runSync } from '../ble/sync.ts';
+import { setActiveModelId } from '../notes/asr/registry.ts';
 import type { FoundDevice, SyncResult } from '../ble/transport.ts';
 import { loadBoardStatus, saveBoardStatus, type BoardRecord } from '../store/boardstatus.ts';
 import { loadLastSync, saveLastSync } from '../store/lastsync.ts';
@@ -182,6 +189,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
   const write = React.useCallback((next: Settings) => {
     setSettings(next);
     settingsRef.current = next;
+    setActiveModelId(next.asrModelId);
     void saveSettings(next);
   }, []);
 
@@ -257,7 +265,13 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     setSyncing(true);
     setLogLines([]);
     const transport = new BlePlxTransport({ log });
+    const notes = createDeviceNotePuller(transport, log);
     try {
+      /* Permission first: on Android 31+ reading the adapter state itself needs
+       * BLUETOOTH_CONNECT, so a phone that has never granted it fails here in a way
+       * that reads as Bluetooth being broken. */
+      const permission = await ensureBlePermission();
+      if (permission !== 'granted') throw new Error(blePermissionMessage(permission));
       const state = await bleState();
       if (state !== 'PoweredOn') throw new Error(`Bluetooth is ${state.toLowerCase()}`);
       const slots = activeSlots(s);
@@ -274,6 +288,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
         // getTimezoneOffset() is (UTC - local) in minutes; protocol expects (local - UTC).
         tzOffsetMin: -now.getTimezoneOffset(),
         deviceId: s.deviceId ?? undefined,
+        notes,
         log,
       });
 
@@ -418,6 +433,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       const s = await loadSettings();
       setSettings(s);
       settingsRef.current = s;
+      setActiveModelId(s.asrModelId);
 
       /* A background sync leaves nothing on screen, so without rehydrating its
        * record the app would say "Never" after every cold start no matter how

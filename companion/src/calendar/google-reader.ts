@@ -41,7 +41,7 @@ export interface GoogleReaderOptions {
   tokens: AccountTokens;
   cache?: DayCache;
   /** Told when the account needs a human, and when it stops needing one. Used to
-   *  put a re-authorise prompt on the Calendars screen; see app/calendars.tsx. */
+   *  put a re-authorise prompt on the Accounts screen; see app/settings/accounts.tsx. */
   onAuthState?: (error: string | null) => void;
   log?: (message: string) => void;
 }

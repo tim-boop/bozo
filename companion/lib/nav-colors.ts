@@ -7,6 +7,6 @@
  *
  * Do NOT reach for this file from a screen. Screens use classNames. */
 export const NAV = {
-  light: { bg: '#FFFFFF', border: '#E3E3E3', muted: '#6B6B6B', fg: '#0A0A0A' },
-  dark: { bg: '#0D0D0D', border: '#292929', muted: '#949494', fg: '#F5F5F5' },
+  light: { bg: '#FFFFFF', border: '#C7C7C7', muted: '#616161', fg: '#0A0A0A' },
+  dark: { bg: '#0D0D0D', border: '#474747', muted: '#A6A6A6', fg: '#F7F7F7' },
 };

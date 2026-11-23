@@ -60,7 +60,7 @@ Three things it is genuinely good for:
 | "Add X to the project" | shadcn |
 | "What options does this config plugin take?" | expo |
 | "Why did the Android build fail?" | expo |
-| "Show me what the Theme screen looks like now" | expo |
+| "Show me what the Appearance screen looks like now" | expo |
 | "Does the protocol still match the firmware?" | neither — `npm test` |
 
 ## When neither is the answer

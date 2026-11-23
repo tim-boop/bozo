@@ -1,6 +1,7 @@
 #include "HardwareSerial.h"
 #include "app/nav.h"
 #include "app/panel.h"
+#include "app/record.h"
 #include "data/ble_source.h"
 #include "data/registry.h"
 #include "data/source.h"
@@ -12,6 +13,7 @@
 #include "platform/persist.h"
 #include "ui/view_model.h"
 #include <cstdint>
+#include <stdio.h>
 
 namespace app {
 
@@ -37,6 +39,9 @@ bool g_radio_parked;
 
 // Scratch buffer for the date spine label, reused on every paint.
 char g_date_buf[32];
+
+// Note overlay body: transcript or a short captured-duration line.
+char g_note_body[168];
 
 // Last-shown BLE link state on the pairing screen.
 platform::BleLinkState g_shown_pairing_state = platform::BleLinkState::Down;
@@ -158,6 +163,29 @@ void view_apply_pairing_open(const NavState &nav) {
 // build the ViewModel for nav's day and draw it; false if the panel lock was
 // busy
 bool view_paint(const NavState &nav, int32_t lock_ms, bool resting) {
+  ui::ViewModel vm;
+  vm.date_label =
+      model::date_spine_label(nav.day, g_date_buf, sizeof(g_date_buf));
+
+  // A note overlay wins over every calendar page. record_busy() holds sleep off
+  // for its whole lifetime, so this can never be the image we leave.
+  const ui::NoteStage stage = record_ui_state();
+  vm.note_stage = stage;
+  if (stage != ui::NoteStage::None) {
+    vm.note_seconds_max = 10;
+    if (stage == ui::NoteStage::Transcribing) {
+      const uint32_t ms = record_note_duration_ms();
+      snprintf(g_note_body, sizeof(g_note_body), "%lu.%luS CAPTURED",
+               (unsigned long)(ms / 1000), (unsigned long)((ms % 1000) / 100));
+      vm.note_body = g_note_body;
+    } else if (stage == ui::NoteStage::Transcript ||
+               stage == ui::NoteStage::Error) {
+      snprintf(g_note_body, sizeof(g_note_body), "%s", record_transcript());
+      vm.note_body = g_note_body;
+    }
+    return panel_render(vm, lock_ms);
+  }
+
   if (!resting && nav.axis == Axis::Pairing)
     return paint_pairing(nav, lock_ms);
 
@@ -177,9 +205,6 @@ bool view_paint(const NavState &nav, int32_t lock_ms, bool resting) {
       content_fingerprint(nav, win, cur, placeholder, badge);
   const uint32_t sig = model::event_list_signature(g_events);
 
-  ui::ViewModel vm;
-  vm.date_label =
-      model::date_spine_label(nav.day, g_date_buf, sizeof(g_date_buf));
   // nullptr omits the flag. Resting keeps only a badge; awake falls back to the
   // calendar's own name when there's nothing to warn about.
   vm.source_name =

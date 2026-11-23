@@ -1,12 +1,15 @@
 package expo.modules.blelink
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import com.facebook.react.HeadlessJsTaskService
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
@@ -33,7 +36,17 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig
 class BleLinkService : HeadlessJsTaskService() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    startForeground(NOTIFICATION_ID, buildNotification())
+    try {
+      startForeground(NOTIFICATION_ID, buildNotification())
+    } catch (err: SecurityException) {
+      /* Android 14+ will not promote a connectedDevice service unless one of the
+       * Bluetooth permissions is granted right now, and revoking it in Settings is
+       * exactly what our own error message tells people to do. Uncaught, this kills
+       * the process: "bozo keeps stopping". */
+      Log.w("BleLink", "no Bluetooth permission; the link stands down", err)
+      stopSelf()
+      return START_NOT_STICKY
+    }
     super.onStartCommand(intent, flags, startId)
     /* START_STICKY so Android brings the link back after it kills us for memory.
      * A restart arrives with a null intent, which getTaskConfig handles. */
@@ -156,6 +169,17 @@ class BleLinkService : HeadlessJsTaskService() {
       prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun start(context: Context) {
+      /* Checked before the mirror is written: a service that cannot reach
+       * startForeground must not leave "enabled" set, or every boot retries it. The
+       * app's effect starts it again the next time it opens with the permission
+       * back, so standing down here is not permanent. */
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
+        PackageManager.PERMISSION_GRANTED
+      ) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, false).apply()
+        return
+      }
       prefs(context).edit().putBoolean(KEY_ENABLED, true).apply()
       val intent = Intent(context, BleLinkService::class.java)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

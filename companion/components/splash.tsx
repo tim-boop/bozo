@@ -13,7 +13,9 @@ import * as React from 'react';
 import { Animated, StyleSheet, useColorScheme } from 'react-native';
 import Svg, { ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 
-const HEIGHT = 72; // app/index.tsx's Wordmark height
+/* 72, not the header's 68: at this height the mark is 131.2 dp wide, which is
+ * app.json's splash imageWidth - the drawn mark continues the native splash. */
+const HEIGHT = 72;
 const HOLD_MS = 200; // the plain wordmark, before the hatch starts
 const DRAW_MS = 900; // hatch sweep
 const AFTER_HOLD_MS = 220; // the finished mark, before the fade

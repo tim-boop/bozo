@@ -19,7 +19,12 @@ import { Separator } from '~/components/ui/separator';
 import { Skeleton } from '~/components/ui/skeleton';
 import { Text } from '~/components/ui/text';
 import { boardActivity, boardBadge } from '~/lib/board';
-import { scanForDevices } from '~/src/ble/adapter';
+import {
+  openBleSettings,
+  openLocationSettings,
+  scanForDevices,
+  type BleScanProblem,
+} from '~/src/ble/adapter';
 import { trimPhoneName } from '~/src/store/settings';
 import { useDevice } from '~/src/state/device';
 import type { FoundDevice } from '~/src/ble/transport';
@@ -38,7 +43,7 @@ const SCAN_MS = 6000;
  * change it from a system dialog while this screen is up. */
 const STATUS_POLL_MS = 3000;
 
-export default function PairScreen() {
+export default function DisplayScreen() {
   const {
     settings,
     update,
@@ -56,7 +61,7 @@ export default function PairScreen() {
 
   const [devices, setDevices] = React.useState<FoundDevice[]>([]);
   const [scanning, setScanning] = React.useState(false);
-  const [scanError, setScanError] = React.useState<string | null>(null);
+  const [scanError, setScanError] = React.useState<BleScanProblem | null>(null);
   const [pairingId, setPairingId] = React.useState<string | null>(null);
 
   const runScan = React.useCallback(() => {
@@ -65,7 +70,7 @@ export default function PairScreen() {
     setScanning(true);
     const stop = scanForDevices(
       (d) => setDevices((prev) => (prev.some((x) => x.id === d.id) ? prev : [...prev, d])),
-      (message) => setScanError(message),
+      (problem) => setScanError(problem),
     );
     const timer = setTimeout(() => {
       stop();
@@ -111,7 +116,8 @@ export default function PairScreen() {
 
   return (
     <Screen
-      title="Pair a display"
+      title="Display"
+      back
       refreshing={scanning}
       onRefresh={() => new Promise<void>((resolve) => {
         const cleanup = runScan();
@@ -214,7 +220,28 @@ export default function PairScreen() {
 
       <Section label="Found nearby">
         {scanError ? (
-          <Text className="font-mono text-xs text-destructive">{scanError}</Text>
+          <View className="gap-2">
+            <Text className="font-mono text-xs leading-5 text-destructive">
+              {scanError.message}
+            </Text>
+            {/* Only when there is somewhere to go: Android stops showing the prompt
+                after a second denial, and scan on 30 and below also dies with the
+                system location switch off. */}
+            {scanError.fix ? (
+              <Button
+                variant="outline"
+                className="h-9 self-start rounded-md border-border px-4"
+                onPress={() => {
+                  /* A ROM with no handler for the location intent just leaves us here. */
+                  const open = scanError.fix === 'location' ? openLocationSettings : openBleSettings;
+                  void open().catch(() => {});
+                }}>
+                <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
+                  {scanError.fix === 'location' ? 'Location settings' : 'App settings'}
+                </Text>
+              </Button>
+            ) : null}
+          </View>
         ) : null}
 
         {devices.map((d) => {

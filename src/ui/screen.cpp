@@ -8,6 +8,7 @@
 #include "ui/widgets/badge.h"
 #include "ui/widgets/event_row.h"
 #include "ui/widgets/indicator.h"
+#include "ui/widgets/note_card.h"
 #include "ui/widgets/spine.h"
 #include "ui/widgets/statusbar.h"
 
@@ -65,9 +66,15 @@ void screen_render(const ViewModel &vm) {
   lv_obj_set_style_pad_all(scr, 0, 0);
   lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-  build_event_list(scr, vm);
+  if (vm.note_stage != NoteStage::None) {
+    build_note_card(scr, vm);
+  } else {
+    build_event_list(scr, vm);
+    build_statusbar(scr, vm.axis_hint, vm.source_name);
+  }
+  // The spine sits on top in both modes, so recording/transcript views keep
+  // their date context even though the event list is gone.
   build_spine(scr, vm.date_label);
-  build_statusbar(scr, vm.axis_hint, vm.source_name);
 }
 
 void screen_render_pairing(const PairingViewModel &vm) {

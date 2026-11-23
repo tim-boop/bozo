@@ -3,6 +3,7 @@
 #include "app/nav.h"
 #include "app/panel.h"
 #include "app/power_ledger.h"
+#include "app/record.h"
 #include "app/view.h"
 #include "data/ble_source.h"
 #include "data/registry.h"
@@ -190,6 +191,8 @@ bool power_on_usb() { return g_on_usb; }
 
 // on battery: has the idle window lapsed with nothing left to do?
 bool power_should_sleep(const NavState &nav) {
+  if (record_busy())
+    return false;
   if (g_on_usb)
     return false;
   const uint32_t idle = millis() - g_last_activity_ms;
@@ -315,6 +318,8 @@ void power_go_to_sleep(const NavState &nav) {
  * waking on either button. Every bail-out is something that breaks if the CPU
  * stops; see hazards.md 14b. */
 void power_idle_light_sleep(const NavState &nav) {
+  if (record_busy())
+    return; // capture must keep the CPU running
   if (g_on_usb)
     return;
   if ((bool)Serial)
@@ -337,6 +342,7 @@ void power_idle_light_sleep(const NavState &nav) {
 
 // show a splash, wait for the glass, then cut power; ends on battery
 void power_shutdown(const char *msg) {
+  if (record_busy()) record_stop();  // finalise before the rail is cut
   panel_show_message(msg);
   platform::persist_panel_invalidate(); // the glass is a splash, not resting
   ledger_flush(); // on battery the rail cut below ends execution

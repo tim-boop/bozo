@@ -11,15 +11,15 @@
 
 <br><br>
 
-<a href="docs/readme/screen-today-personal.png"><img src="docs/readme/screen-today-personal.png" width="19%" alt="Today screen — Personal slot in Mustard"></a>
-<a href="docs/readme/screen-today-work.png"><img src="docs/readme/screen-today-work.png" width="19%" alt="Today screen — Work slot in Sage"></a>
-<a href="docs/readme/screen-accounts.png"><img src="docs/readme/screen-accounts.png" width="19%" alt="Set up calendars — Google account and Client ID"></a>
-<a href="docs/readme/screen-pair.png"><img src="docs/readme/screen-pair.png" width="19%" alt="Pair a display screen"></a>
-<a href="docs/readme/screen-theme.png"><img src="docs/readme/screen-theme.png" width="19%" alt="Theme screen — Light/Dark and five pop colours"></a>
+<a href="docs/readme/screen-today-dark.png"><img src="docs/readme/screen-today-dark.png" width="19%" alt="Today screen — dark theme"></a>
+<a href="docs/readme/screen-today-light.png"><img src="docs/readme/screen-today-light.png" width="19%" alt="Today screen — light theme"></a>
+<a href="docs/readme/screen-notes.png"><img src="docs/readme/screen-notes.png" width="19%" alt="Notes screen — local voice notes"></a>
+<a href="docs/readme/screen-slots.png"><img src="docs/readme/screen-slots.png" width="19%" alt="Slots screen — two calendars"></a>
+<a href="docs/readme/screen-settings.png"><img src="docs/readme/screen-settings.png" width="19%" alt="Settings screen — accounts, display, transcription and appearance"></a>
 
 <br><br>
 
-[Intro](#intro) · [What it is](#what-it-is) · [Hardware](#hardware-what-you-need) · [Getting Setup](#getting-setup) · [Contributing](#contributing-and-future-development) · [Licence](#licence)
+[Intro](#intro) · [What it is](#what-it-is) · [Hardware](#hardware-what-you-need) · [Getting Setup](#getting-setup) · [Voice notes](#voice-notes) · [Contributing](#contributing-and-future-development) · [Licence](#licence)
 
 </div>
 
@@ -46,11 +46,12 @@ So I built this. If you can be a bit of a bozo at life admin too, I'm guessing y
 <td width="62%" valign="top">
 
 A pocketable e-ink calendar with two buttons and around 4 days of battery.
-It shows one day of events, paged with the buttons, and gets its data over Bluetooth from the companion app.
+It shows one day of events, paged with the buttons, and gets its calendar data over Bluetooth from the companion app. It also takes short voice notes and has the phone transcribe them locally.
 
 It has the following features:
 
 - **Up to two calendar slots**, both fed by the companion app over BLE. The app reads Google accounts signed into it in a browser. This is done to allow you to monitor a work or partner's calendar without adding that account to your phone.
+- **Local voice notes**, recorded on the board and transcribed on the phone. Hold the bottom button to record up to 10 seconds; the transcript comes back to the board and lands in the app's notes tab.
 - **Sleeps between wakes.** A timer or event-boundary wake brings the radio up just long enough to sync, repaints, and goes back to sleep.
 - **Neovim-inspired navigation and design**, where holding the mode button cycles through control layers (`DAY`, `EVT`, `SRC`, `BLUETOOTH`).
 - **Android-only companion app** with light/dark modes and five pop colour themes.
@@ -114,13 +115,17 @@ I have done my best to keep setup as simple as possible, but there are still a n
      - Go to **APIs & Services → Credentials**, click **+ Create credentials** at the top, and select **OAuth client ID**.
      - Set **Application type** to **Android**.
      - Set **Package name** to:
+
        ```text
        io.github.timboop.bozo
        ```
+
      - Generate your own **SHA-1 certificate fingerprint** and paste it in (Google requires every Cloud project to have a unique SHA-1). Run this in a terminal:
+
        ```bash
        openssl rand -hex 20 | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'
        ```
+
        It will output 20 colon-separated hex pairs looking something like `A1:B2:C3:...:F0` — paste that result into the SHA-1 field.
      - Expand **Advanced settings** at the bottom and tick **Enable Custom URI Scheme** *(required so the browser sign-in can redirect back to the app)*.
      - Click **Create** and copy the generated **Client ID** (it ends in `.apps.googleusercontent.com`).
@@ -141,6 +146,11 @@ I have done my best to keep setup as simple as possible, but there are still a n
      - Tap **SIGN IN** and complete the Google sign-in in the browser tab (if Google shows an "unverified app" warning, tap **Advanced → Go to bozo (unsafe)** at the bottom and grant read-only calendar access).
      - Scroll down to **SLOT 1** (and optionally **SLOT 2**), flip the switch on, give the slot a **DISPLAY NAME** (like `Personal` or `Work`), and tick the calendars you want merged into that slot.
 
+6. **Set up voice notes (optional)**
+   - Open the **NOTES** tab and tap **SET UP** (or go to **Settings → Transcription**).
+   - Download **Whisper Tiny (Q5)** (~32 MB) for the fastest real transcription, or **Whisper Base (Q5)** (~60 MB) if you want more accuracy. The model runs on the phone; no audio is uploaded.
+   - Hold the **bottom button** (`PWR`) on the board for ~0.5s to record. Release to stop, or let the 10-second limit stop it.
+
 ## Using the Buttons
 
 With the screen facing you and the two side buttons on the right edge:
@@ -151,7 +161,21 @@ With the screen facing you and the two side buttons on the right edge:
 - **Bottom button (`PWR`, power symbol):**
   - **Tap:** Next (next day, scroll down events, next calendar slot, or toggle pairing)
   - **Press:** Wake the board from deep sleep. The waking press is swallowed, so it doesn't also page.
-  - **Hold (~2s):** Power off the board
+  - **Hold (~0.5s):** Record a voice note. Release to stop; it stops on its own at 10 seconds.
+- **Both buttons together:**
+  - **Hold (~1.5s):** Power off the board. Power off moved here because the bottom button now records.
+
+In the app's **NOTES** tab, tap a note to play it and open its transcript; hold a note to select it, then copy or delete the selection.
+
+## Voice notes
+
+Hold the **bottom button** for about half a second to record. Release to stop, or let the 10-second limit stop it for you. The board itself only records and displays; the phone does the transcription.
+
+The audio is stored on the board. When the phone is connected it pulls the note over Bluetooth and transcribes it with an on-device model. When the phone is connected the transcription is sent back to the board. If this fails the note stays on the board and syncs the next time it connects. The board only deletes the audio after the audio is received by the phone. I estimate that you can store 100+ local voice notes before you would run out of space on the board (even without an SD card). Having said this there are no warnings or counters for notes that are not synced at this stage.
+
+I recongnise that 10 second voice notes might be short for a lot of people, but this is how I intend the feature to be used. I typically use this these quick voice notes for remember short pieces of information or tasks. If there is significant interest I may increase the length.
+
+The feature is not built for long meetings, lectures or background listening. Additionally the transcription may not be perfect depending on the local model that is used. Transcription is mainly to help you identify which note is which.
 
 ## Contributing and Future Development
 

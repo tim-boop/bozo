@@ -6,6 +6,7 @@
 #include <freertos/semphr.h>
 #include <string.h>
 
+#include "data/note_link.h"
 #include "platform/ble.h"
 #include "platform/clock.h"
 #include "platform/persist.h"
@@ -158,6 +159,11 @@ int day_index(uint8_t slot, const model::Date &day) {
  * Everything with a cost - the clock, NVS, notifications - is deferred to
  * ble_source_tick() on the loop task. */
 void on_message(platform::BleChannel ch, const uint8_t *data, size_t len) {
+  if (ch == platform::BleChannel::NoteDown) {
+    note_link_on_message(data, len);
+    return;
+  }
+
   if (ch == platform::BleChannel::Config) {
     BleConfig cfg;
     if (!wire_decode_config(data, len, &cfg)) {
@@ -261,6 +267,7 @@ bool ble_source_begin(const char *device_name) {
   // Restore BEFORE the radio comes up, so the first paint can use it whether or not
   // a phone ever appears.
   persist_load();
+  note_link_begin();
   g_up = platform::ble_begin(device_name, on_message);
   return g_up;
 }
@@ -360,6 +367,8 @@ void ble_source_tick(const BleStatus &status) {
       if (g_want[s].active && !g_want[s].notified) send_request(s);
     }
   }
+
+  note_link_tick();
 
   if (g_save_pending) {
     g_save_pending = false;

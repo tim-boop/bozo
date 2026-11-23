@@ -10,6 +10,8 @@ export const CHAR_WINDOW = '49bd6dc9-afc5-4d50-a195-79aee2246308'; // write   ph
 export const CHAR_REQUEST = 'e2705e58-d9ed-4f68-b51a-689951e41ad0'; // notify  device -> phone
 export const CHAR_STATUS = 'b7054d4c-bb3b-4e06-9f10-0c23eb3655fc'; // notify  device -> phone
 export const CHAR_CONFIG = 'a3e08259-ba7e-48a5-a941-2fb3913f4697'; // write   phone -> device
+export const CHAR_NOTE_UP = 'c4f19a10-7b2e-46b9-8f41-91d3a8e41006'; // notify  device -> phone
+export const CHAR_NOTE_DOWN = 'c4f19a11-7b2e-46b9-8f41-91d3a8e41007'; // write   phone -> device
 
 /* Device -> phone: the signatures of the days it already holds, so the phone can
  * send only what actually changed. This is the payoff of mirroring the firmware's
@@ -75,6 +77,8 @@ export const Opcode = {
   Status: 0x03,
   Config: 0x04,
   Digest: 0x05,
+  NoteUp: 0x06,
+  NoteDown: 0x07,
 } as const;
 export type Opcode = (typeof Opcode)[keyof typeof Opcode];
 

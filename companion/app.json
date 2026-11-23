@@ -3,7 +3,7 @@
     "name": "bozo",
     "slug": "bozo-companion",
     "scheme": ["einkcal", "io.github.timboop.bozo"],
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -20,14 +20,16 @@
     },
     "android": {
       "package": "io.github.timboop.bozo",
-      "versionCode": 10100,
+      "versionCode": 10200,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#0D0D0D"
       },
       "permissions": [
-        "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -39,6 +41,7 @@
           "modes": [
             "central"
           ],
+          "neverForLocation": true,
           "bluetoothAlwaysPermission": "Sends your calendar to your e-ink display over Bluetooth."
         }
       ],
@@ -68,7 +71,13 @@
       ],
       "./plugins/withNewIntentGuard",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

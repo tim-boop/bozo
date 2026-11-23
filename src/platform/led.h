@@ -18,6 +18,15 @@ void led_init();
  * while clear the LED is held dark. Cheap (state only). */
 void led_set_low_battery(bool low);
 
+/* Recording indicator: a steady 4 Hz blink while `on`, dark when off. Takes
+ * precedence over the low-battery blip so capture feedback is unambiguous. */
+void led_set_recording(bool on);
+
+/* Transient confirmations: 600ms solid pulse after a note is saved, or a fast
+ * 1s blink when capture failed. */
+void led_signal_saved();
+void led_signal_error();
+
 /* Drive the LED: dark when the battery is fine, a single short flash on the
  * low-battery cadence otherwise. Call frequently from the run loop (it
  * self-throttles I2C writes). */

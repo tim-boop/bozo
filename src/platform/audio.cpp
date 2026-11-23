@@ -2,6 +2,7 @@
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 // Vendored audio stack (lib/waveshare_audio). These are the component's public
@@ -12,7 +13,9 @@
 #include "port_i2c.h"                   // I2cMasterBus
 
 #include "platform/epaper_config.h"     // I2C pins, board constants
-#include "assets/elec_plip.h"           // elec_plip_pcm[] click sample (private to this file)
+#include "assets/elec_plip.h"           // elec_plip_pcm[] nav click (private to this file)
+#include "assets/record_chime.h"        // record_chime_pcm[] start cue (private to this file)
+#include "assets/record_stop_chime.h"   // record_stop_chime_pcm[] stop cue (private)
 
 namespace platform {
 
@@ -54,8 +57,23 @@ constexpr BaseType_t kTaskCore = 0;
  * bring-up degrades to silence instead of touching an unopened codec. */
 bool g_ok = false;
 
+constexpr int kRecordChannels = 1;
+constexpr float kRecordGainDb = 30.0f;
+
 esp_codec_dev_handle_t g_playback = nullptr;
+esp_codec_dev_handle_t g_record = nullptr;
 TaskHandle_t g_task = nullptr;
+
+/* The playback and record handles share one I2S peripheral. Serialise every
+ * open/write/close so a cue can never overlap the mic. */
+SemaphoreHandle_t g_stream_lock = nullptr;
+
+bool g_record_active = false;
+
+/* Set from the start cue until the mic closes. It also rejects a click that was
+ * already queued when the user began a recording, so playback can never overlap
+ * the shared I2S channel. */
+volatile bool g_record_mode = false;
 
 /* Whether the output stream is currently open - i.e. the ES8311's DAC is powered,
  * and the I2S channel is enabled and clocking MCLK/BCLK/WS at the codec.
@@ -70,6 +88,9 @@ bool g_stream_open = false;
  * question anyone asks is "is it safe to stop the CPU", and the answer only ever
  * needs to be conservative (a stale `true` costs one skipped light sleep). */
 volatile bool g_playing = false;
+
+enum class Cue : uint8_t { Click, RecordStop };
+volatile Cue g_cue = Cue::Click;
 
 /* Open the codec stream for the duration of a single clip and close it when done.
  * Leaving I2S + DAC enabled while idle causes audible ticks across light-sleep
@@ -95,19 +116,35 @@ void stream_close() {
   g_stream_open = false;
 }
 
-/* Push the click PCM to the codec. Blocking (DMA-drains the ~0.2s clip) - runs
- * only on the audio task, never on a caller. Single writer, so no locking. */
-void play_click_pcm() {
+/* Push the selected cue PCM to the codec. Blocking (DMA-drains the ~0.2s clip) -
+ * runs only on the audio task, never on a caller. */
+void play_cue_pcm() {
   if (!g_ok || g_playback == nullptr) return;
-  if (!stream_open()) return;
-  // esp_codec_dev_write wants a non-const buffer; the data lives in flash and is
-  // only read, so casting away const is safe here.
-  esp_codec_dev_write(g_playback, const_cast<unsigned char *>(elec_plip_pcm),
-                      (int)elec_plip_pcm_len);
-  // The write returned when the last byte reached the DMA ring, not the speaker.
-  // Hold the DAC up until the ring has actually drained (see kDrainMs).
-  vTaskDelay(pdMS_TO_TICKS(kDrainMs));
-  stream_close();
+  if (g_stream_lock == nullptr ||
+      xSemaphoreTake(g_stream_lock, pdMS_TO_TICKS(2000)) != pdTRUE)
+    return;
+  // A record may have started while this cue waited for the lock.
+  if (g_record_mode) {
+    xSemaphoreGive(g_stream_lock);
+    return;
+  }
+  const Cue cue = g_cue;
+  const unsigned char *pcm =
+      cue == Cue::RecordStop ? record_stop_chime_pcm : elec_plip_pcm;
+  const unsigned int pcm_len = cue == Cue::RecordStop
+                                   ? record_stop_chime_pcm_len
+                                   : elec_plip_pcm_len;
+  if (stream_open()) {
+    // esp_codec_dev_write wants a non-const buffer; the data lives in flash and
+    // is only read, so casting away const is safe here.
+    esp_codec_dev_write(g_playback, const_cast<unsigned char *>(pcm),
+                        (int)pcm_len);
+    // The write returned when the last byte reached the DMA ring, not the
+    // speaker. Hold the DAC up until the ring has drained (see kDrainMs).
+    vTaskDelay(pdMS_TO_TICKS(kDrainMs));
+    stream_close();
+  }
+  xSemaphoreGive(g_stream_lock);
 }
 
 /* Sleep until asked to play, then play once. Using ulTaskNotifyTake as a binary
@@ -119,14 +156,20 @@ void play_click_pcm() {
 void audio_task(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    play_click_pcm();
+    play_cue_pcm();
     g_playing = false;
   }
 }
 
 }  // namespace
 
-void audio_init() {
+void audio_init(bool self_test) {
+  if (g_stream_lock == nullptr) g_stream_lock = xSemaphoreCreateMutex();
+  if (g_stream_lock == nullptr) {
+    ESP_LOGE(TAG, "stream lock create failed; audio disabled");
+    return;
+  }
+
   // 1) I2C bus. Shared singleton; the codec stack picks the same port up again
   //    via the IDF driver registry rather than re-initialising it.
   I2cMasterBus *bus = I2cMasterBus::requestInstance(
@@ -152,11 +195,14 @@ void audio_init() {
     return;
   }
 
-  // 4) Open the playback stream only - we never record, so the mic/record
-  //    handle is left untouched to shrink the failure surface.
+  // 4) Both handles come from the same codec; the stream is opened on demand.
   g_playback = get_playback_handle();
-  if (g_playback == nullptr) {
-    ESP_LOGE(TAG, "no playback handle; audio disabled");
+  g_record = get_record_handle();
+  if (g_playback == nullptr || g_record == nullptr) {
+    ESP_LOGE(TAG, "no codec handle (play=%p rec=%p); audio disabled", g_playback,
+             g_record);
+    g_playback = nullptr;
+    g_record = nullptr;
     return;
   }
   // Open once here purely to prove the stream works and to record the volume,
@@ -182,7 +228,7 @@ void audio_init() {
   }
 
   ESP_LOGI(TAG, "audio ready");
-  audio_play_click();  // boot self-test: one plip = "audio is alive"
+  if (self_test) audio_play_click();  // one plip = "audio is alive"
 }
 
 /* Non-blocking: just wakes the audio task and returns, so the caller can kick off
@@ -190,18 +236,100 @@ void audio_init() {
  * successful audio_init() has created the task. */
 void audio_play_click() {
   if (!g_ok || g_task == nullptr) return;
+  g_cue = Cue::Click;
   g_playing = true;  // before the notify, so audio_busy() can never miss a clip
   xTaskNotifyGive(g_task);
 }
 
-bool audio_busy() { return g_playing; }
+void audio_play_record_stop_cue() {
+  if (!g_ok || g_task == nullptr) return;
+  g_cue = Cue::RecordStop;
+  g_playing = true;
+  xTaskNotifyGive(g_task);
+}
+
+void audio_play_record_cue_blocking() {
+  if (!g_ok || g_playback == nullptr) return;
+  g_record_mode = true;
+  if (g_stream_lock == nullptr ||
+      xSemaphoreTake(g_stream_lock, pdMS_TO_TICKS(2000)) != pdTRUE) {
+    g_record_mode = false;
+    return;
+  }
+  if (stream_open()) {
+    esp_codec_dev_write(g_playback,
+                        const_cast<unsigned char *>(record_chime_pcm),
+                        (int)record_chime_pcm_len);
+    vTaskDelay(pdMS_TO_TICKS(kDrainMs));
+    stream_close();
+  }
+  xSemaphoreGive(g_stream_lock);
+}
+
+bool audio_record_open() {
+  if (!g_ok || g_record == nullptr) return false;
+  if (g_record_active) return true;
+  if (g_stream_lock == nullptr ||
+      xSemaphoreTake(g_stream_lock, pdMS_TO_TICKS(2000)) != pdTRUE)
+    return false;
+
+  // The cue must already have drained; belt-and-braces for any future caller.
+  stream_close();
+
+  esp_codec_dev_sample_info_t fs = {};
+  fs.bits_per_sample = kBitsPerSample;
+  fs.channel = kRecordChannels;
+  fs.sample_rate = kSampleRate;
+  if (esp_codec_dev_open(g_record, &fs) != 0) {
+    ESP_LOGE(TAG, "record open failed");
+    xSemaphoreGive(g_stream_lock);
+    return false;
+  }
+  esp_codec_dev_set_in_gain(g_record, kRecordGainDb);
+  g_record_active = true;
+  g_record_mode = true;
+  xSemaphoreGive(g_stream_lock);
+  return true;
+}
+
+int audio_record_read(void *buf, size_t len) {
+  if (!g_ok || g_record == nullptr || !g_record_active) return -1;
+  // The vendored read returns OK, not a byte count; it either fills `len` or
+  // fails, so report the requested size.
+  return esp_codec_dev_read(g_record, buf, (int)len) == 0 ? (int)len : -1;
+}
+
+void audio_record_close() {
+  if (g_stream_lock == nullptr ||
+      xSemaphoreTake(g_stream_lock, pdMS_TO_TICKS(2000)) != pdTRUE) {
+    g_record_mode = false;
+    return;
+  }
+  g_record_mode = false;
+  if (g_record_active && g_record != nullptr) {
+    esp_codec_dev_close(g_record);
+    g_record_active = false;
+  }
+  xSemaphoreGive(g_stream_lock);
+}
+
+bool audio_record_active() { return g_record_active; }
+
+bool audio_busy() { return g_playing || g_record_active || g_record_mode; }
 
 void audio_stop() {
   if (!g_ok) return;
   g_ok = false;  // no new clicks from here; the task just waits forever
-  // Usually already closed - the stream only stays open for the length of a clip -
-  // but a stop that lands mid-click still has one to shut down.
-  if (g_playback != nullptr) stream_close();
+  if (g_stream_lock != nullptr &&
+      xSemaphoreTake(g_stream_lock, pdMS_TO_TICKS(1000)) == pdTRUE) {
+    if (g_record_active) {
+      esp_codec_dev_close(g_record);
+      g_record_active = false;
+    }
+    if (g_playback != nullptr) stream_close();
+    xSemaphoreGive(g_stream_lock);
+  }
+  g_record_mode = false;
   g_playing = false;
 }
 

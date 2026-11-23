@@ -1,9 +1,9 @@
 /* How to talk about the display's own state, in one place.
  *
- * Two screens ask the same question - Today, on its device card, and Pair, on the
- * one it is connected to - and the answer has to be the same sentence in both.
- * It is presentation, not state: src/store/boardstatus.ts holds what the board
- * said, this decides what to call it.
+ * Three screens ask the same question - Today on its device card, the Settings hub
+ * on its Display row, and the Display screen - and the answer has to be the same
+ * sentence in all three. It is presentation, not state: src/store/boardstatus.ts
+ * holds what the board said, this decides what to call it.
  *
  * The whole point of these three functions is that ASLEEP IS NOT A FAULT. The
  * board is awake for about two minutes after a wake and deep-sleeps for the rest

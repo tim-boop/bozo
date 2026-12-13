@@ -13,12 +13,7 @@ import {
   CHAR_WINDOW,
   Opcode,
 } from '../protocol/constants.ts';
-import {
-  decodeConfig,
-  decodeWindow,
-  encodeDigest,
-  encodeRequest,
-} from '../protocol/codec.ts';
+import { decodeConfig, decodeWindow, encodeDigest, encodeRequest } from '../protocol/codec.ts';
 import { Reassembler, toFrames } from '../protocol/framing.ts';
 import { eventListSignature } from '../protocol/signature.ts';
 import { fixtureReader } from '../calendar/reader.ts';
@@ -139,7 +134,7 @@ test('a board with nothing cached receives the whole window', async () => {
   assert.equal(board.received[0].days.length, 5);
   assert.deepEqual(
     board.received[0].days[0].events.map((e) => e.title),
-    ['Standup', 'Lunch with Ada'],
+    ['Standup', 'Lunch with Ada']
   );
   assert.ok(board.disconnected, 'must always release the link');
 });
@@ -179,7 +174,7 @@ test('only the day that actually changed is transmitted', async () => {
   assert.deepEqual(board.received[0].from, { year: 2026, month: 8, day: 25 });
   assert.deepEqual(
     board.received[0].days[0].events.map((e) => e.title),
-    ['Dinner'],
+    ['Dinner']
   );
 });
 
@@ -199,7 +194,7 @@ test('two slots are served over ONE connection, each against its own digest', as
     [
       [0, 0, 'up-to-date'],
       [1, 5, 'no-digest'],
-    ],
+    ]
   );
 });
 

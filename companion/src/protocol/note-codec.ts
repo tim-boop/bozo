@@ -26,8 +26,7 @@ export const NOTE_GET_CHUNK_BYTES = 12;
 export const NOTE_ACK_BYTES = 12;
 export const NOTE_TRANSCRIPT_HEADER_BYTES = 8;
 export const NOTE_TRANSCRIPT_MAX_TEXT = 160;
-export const NOTE_TRANSCRIPT_MAX_BYTES =
-  NOTE_TRANSCRIPT_HEADER_BYTES + NOTE_TRANSCRIPT_MAX_TEXT;
+export const NOTE_TRANSCRIPT_MAX_BYTES = NOTE_TRANSCRIPT_HEADER_BYTES + NOTE_TRANSCRIPT_MAX_TEXT;
 
 /* 36-byte .adp header plus the 80,000-byte payload ceiling. */
 export const NOTE_MAX_TOTAL_BYTES = 36 + 80_000;
@@ -53,8 +52,7 @@ export const NoteTranscriptStatus = {
   Empty: 1,
   AsrError: 2,
 } as const;
-export type NoteTranscriptStatus =
-  (typeof NoteTranscriptStatus)[keyof typeof NoteTranscriptStatus];
+export type NoteTranscriptStatus = (typeof NoteTranscriptStatus)[keyof typeof NoteTranscriptStatus];
 
 export interface NoteManifest {
   pendingCount: number;
@@ -310,7 +308,7 @@ export function decodeNoteTranscript(buf: Uint8Array): NoteTranscript {
     noteId,
     status: status as NoteTranscriptStatus,
     text: decoder.decode(
-      buf.subarray(NOTE_TRANSCRIPT_HEADER_BYTES, NOTE_TRANSCRIPT_HEADER_BYTES + textLen),
+      buf.subarray(NOTE_TRANSCRIPT_HEADER_BYTES, NOTE_TRANSCRIPT_HEADER_BYTES + textLen)
     ),
   };
 }

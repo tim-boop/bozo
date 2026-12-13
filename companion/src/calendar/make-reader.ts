@@ -24,7 +24,7 @@ const lastAuthState = new Map<string, string | null>();
 
 export function makeReader(
   slotCalendarIds: string[][],
-  opts: { log?: (m: string) => void } = {},
+  opts: { log?: (m: string) => void } = {}
 ): CalendarReader {
   const slotCount = slotCalendarIds.length;
   /* accountId -> per-slot bare Google calendar ids. */
@@ -63,15 +63,17 @@ export function makeReader(
           void patchAccount(accountId, { authError: error });
         },
         log: opts.log ? (m) => opts.log?.(`[google ${accountId}] ${m}`) : undefined,
-      }),
+      })
     );
   }
 
   if (readers.length === 0) {
     /* No signed-in account feeds any slot: an empty day is the truthful answer. */
-    return { async readRange(_slot, _from, dayCount) {
-      return Array.from({ length: dayCount }, () => []);
-    } };
+    return {
+      async readRange(_slot, _from, dayCount) {
+        return Array.from({ length: dayCount }, () => []);
+      },
+    };
   }
   if (readers.length === 1) return readers[0];
 

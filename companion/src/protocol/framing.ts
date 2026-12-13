@@ -5,13 +5,7 @@
  * strictly increasing sequence, explicit FIRST/LAST bits. A reassembler can then
  * be a single static buffer and three integers on the firmware side. */
 
-import {
-  FLAG_FIRST,
-  FLAG_LAST,
-  FRAME_HEADER,
-  FRAME_PAYLOAD_MAX,
-  Opcode,
-} from './constants.ts';
+import { FLAG_FIRST, FLAG_LAST, FRAME_HEADER, FRAME_PAYLOAD_MAX, Opcode } from './constants.ts';
 import { ProtocolError } from './codec.ts';
 
 export interface Frame {
@@ -31,7 +25,7 @@ export interface Frame {
 export function toFrames(
   opcode: Opcode,
   message: Uint8Array,
-  payloadMax: number = FRAME_PAYLOAD_MAX,
+  payloadMax: number = FRAME_PAYLOAD_MAX
 ): Uint8Array[] {
   const size = Math.max(1, Math.min(payloadMax, FRAME_PAYLOAD_MAX));
   const total = Math.max(1, Math.ceil(message.length / size));

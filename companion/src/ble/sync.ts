@@ -30,12 +30,7 @@ import {
 import { Reassembler, toFrames } from '../protocol/framing.ts';
 import { planSync } from '../protocol/plan.ts';
 import { readWindow, type CalendarReader } from '../calendar/reader.ts';
-import type {
-  CalDate,
-  DeviceDigest,
-  DeviceStatus,
-  WindowRequest,
-} from '../protocol/types.ts';
+import type { CalDate, DeviceDigest, DeviceStatus, WindowRequest } from '../protocol/types.ts';
 import type { NoteSync } from './note-sync.ts';
 import type { BleTransport, SyncLog, SyncResult } from './transport.ts';
 
@@ -125,8 +120,12 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
      * showing the wrong day right now, and that is worth fixing even if the
      * window transfer later fails. It is also the write that triggers bonding,
      * so paying for the pairing handshake here keeps it off the big transfer. */
-    await write(transport, CHAR_CONFIG, Opcode.Config,
-      encodeConfig({ epochUtc: nowEpoch, tzOffsetMin, slotNames, phoneName }));
+    await write(
+      transport,
+      CHAR_CONFIG,
+      Opcode.Config,
+      encodeConfig({ epochUtc: nowEpoch, tzOffsetMin, slotNames, phoneName })
+    );
 
     // One digest per slot. Waiting for ALL of them, but bounded: a board that
     // only ever answers for slot 0 must not cost us the whole window.
@@ -151,7 +150,9 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
         continue;
       }
 
-      log(`slot ${slot}: sending ${plan.window.days.length} day(s) (${plan.reason}), skipping ${plan.skipped}`);
+      log(
+        `slot ${slot}: sending ${plan.window.days.length} day(s) (${plan.reason}), skipping ${plan.skipped}`
+      );
       await write(transport, CHAR_WINDOW, Opcode.Window, encodeWindow(plan.window));
       result.daysSent += plan.window.days.length;
     }
@@ -202,7 +203,7 @@ async function write(
   transport: BleTransport,
   char: string,
   opcode: Opcode,
-  message: Uint8Array,
+  message: Uint8Array
 ): Promise<void> {
   for (const frame of toFrames(opcode, message, transport.frameLimit?.())) {
     await transport.writeFrame(char, frame);

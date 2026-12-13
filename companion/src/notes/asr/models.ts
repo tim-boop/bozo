@@ -102,7 +102,7 @@ export interface DownloadProgress {
 /** Download and verify one model. Re-downloads over a partial file. */
 export async function downloadModel(
   id: string,
-  onProgress?: (p: DownloadProgress) => void,
+  onProgress?: (p: DownloadProgress) => void
 ): Promise<string> {
   const model = modelById(id);
   if (!model) throw new Error(`unknown model ${id}`);
@@ -116,20 +116,15 @@ export async function downloadModel(
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
 
   const destination = modelFilePath(model);
-  const resumable = FileSystem.createDownloadResumable(
-    model.url,
-    destination,
-    {},
-    (p) => {
-      const total = model.sizeBytes;
-      const written = p.totalBytesWritten;
-      onProgress?.({
-        percent: total > 0 ? Math.min(100, (written / total) * 100) : 0,
-        writtenBytes: written,
-        totalBytes: total,
-      });
-    },
-  );
+  const resumable = FileSystem.createDownloadResumable(model.url, destination, {}, (p) => {
+    const total = model.sizeBytes;
+    const written = p.totalBytesWritten;
+    onProgress?.({
+      percent: total > 0 ? Math.min(100, (written / total) * 100) : 0,
+      writtenBytes: written,
+      totalBytes: total,
+    });
+  });
 
   const result = await resumable.downloadAsync();
   if (!result?.uri) throw new Error('download did not finish');
@@ -140,13 +135,8 @@ export async function downloadModel(
     throw new Error(`expected ${model.sizeBytes} bytes, got ${file.exists ? file.size : 0}`);
   }
 
-  const digest = await Crypto.digest(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    await file.bytes(),
-  );
-  const hex = [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, await file.bytes());
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   if (hex !== model.sha256) {
     deleteModel(id);
     throw new Error('SHA-256 mismatch; the download was corrupted');

@@ -14,6 +14,7 @@
 import type { BoardRecord } from '~/src/store/boardstatus';
 import type { DeviceStatus } from '~/src/protocol/types';
 import { BoardState } from '~/src/protocol/types';
+import { activeSlots, type Settings } from '~/src/store/settings';
 import { ago } from '~/lib/format';
 
 /* How long a board's own "I am awake" claim is worth believing. It cannot tell us
@@ -49,7 +50,7 @@ export function boardBadge(opts: {
 export function boardActivity(
   board: BoardRecord | null,
   lastSyncAt: number | null,
-  background: boolean,
+  background: boolean
 ): string {
   if (board?.status.state === BoardState.Sleeping) {
     const wake = board.status.nextWakeEpoch;
@@ -58,7 +59,25 @@ export function boardActivity(
     return 'Asleep';
   }
   if (freshBoard(board)) return 'Awake now';
-  return `Synced ${ago(lastSyncAt)}${background ? ' · in background' : ''}`;
+  return `Synced ${ago(lastSyncAt)}${background ? ', in background' : ''}`;
+}
+
+/** True when an enabled slot has at least one calendar to read. */
+export function hasCalendars(settings: Settings): boolean {
+  return activeSlots(settings).some((slot) => slot.calendarIds.length > 0);
+}
+
+/** The latest successful sync either side knows about. The board's lastSyncEpoch
+ * survives a failed phone attempt; prefer the newer of the two. A sync with no
+ * calendars configured only sets the clock, so it is not a calendar sync. */
+export function lastSyncAgo(
+  board: BoardRecord | null,
+  lastSyncAt: number | null,
+  configured = true
+): string {
+  if (!configured) return 'never';
+  const device = board?.status.lastSyncEpoch ? board.status.lastSyncEpoch * 1000 : 0;
+  return ago(Math.max(lastSyncAt ?? 0, device) || null);
 }
 
 /** The firmware version the board reports, e.g. "1.1.0". A board that predates

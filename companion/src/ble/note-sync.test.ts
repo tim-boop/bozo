@@ -141,7 +141,7 @@ class FakeBoard implements BleTransport {
         durationMs: view.getUint32(20, true),
         epochUtc: view.getUint32(24, true),
         payloadCrc: view.getUint32(28, true),
-      }),
+      })
     );
   }
 
@@ -194,7 +194,7 @@ test('a note is pulled in chunks, CRC-checked, ACKed and transcribed', async () 
     [
       [0, 1400],
       [1400, 636],
-    ],
+    ]
   );
   assert.equal(board.acks.length, 1);
   assert.equal(board.acks[0].noteId, NOTE_ID);
@@ -225,7 +225,7 @@ test('a lost chunk is requested once more, not abandoned', async () => {
   assert.equal(board.reads.length, 3, 'offset 0 twice, then offset 1400');
   assert.deepEqual(
     board.reads.map((r) => r.offset),
-    [0, 0, 1400],
+    [0, 0, 1400]
   );
   assert.equal(board.acks.length, 1);
   assert.ok(sink.saved > 0);

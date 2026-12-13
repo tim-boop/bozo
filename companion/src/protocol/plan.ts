@@ -64,7 +64,7 @@ export function planSync(local: DayWindow, digest: DeviceDigest | null): SyncPla
     // the calendar reader is responsible for setting it, and encodeWindow
     // recomputes it on the wire anyway, so a stale value can only ever cause an
     // unnecessary send, never a missed one.
-    if (theirs === undefined || theirs !== (day.signature >>> 0)) dirty.push(i);
+    if (theirs === undefined || theirs !== day.signature >>> 0) dirty.push(i);
   }
 
   if (dirty.length === 0) {

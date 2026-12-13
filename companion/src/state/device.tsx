@@ -24,6 +24,7 @@ import {
 import { stopLink } from '../ble/link.ts';
 import { createDeviceNotePuller } from '../ble/note-host.ts';
 import { runSync } from '../ble/sync.ts';
+import { sweepTodoist } from '../integrations/todoist/deliver.ts';
 import { setActiveModelId } from '../notes/asr/registry.ts';
 import type { FoundDevice, SyncResult } from '../ble/transport.ts';
 import { loadBoardStatus, saveBoardStatus, type BoardRecord } from '../store/boardstatus.ts';
@@ -34,6 +35,7 @@ import { makeReader } from '../calendar/make-reader.ts';
 import { readWindow } from '../calendar/reader.ts';
 import { loadAccounts, patchAccount, type GoogleAccount } from '../store/accounts.ts';
 import { loadGoogleClientId, saveGoogleClientId } from '../store/google-client.ts';
+import { GoogleAuthError } from '../calendar/google-api.ts';
 import {
   idsForAccount,
   refreshAccountCalendars,
@@ -195,17 +197,17 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
 
   const update = React.useCallback(
     (patch: Partial<Settings>) => write({ ...settingsRef.current, ...patch }),
-    [write],
+    [write]
   );
 
   const updateSlot = React.useCallback(
     (index: number, patch: Partial<SlotConfig>) => {
       const slots = settingsRef.current.slots.map((s, i) =>
-        i === index ? { ...s, ...patch, name: trimName(patch.name ?? s.name) } : s,
+        i === index ? { ...s, ...patch, name: trimName(patch.name ?? s.name) } : s
       );
       write({ ...settingsRef.current, slots });
     },
-    [write],
+    [write]
   );
 
   const refreshLinkStatus = React.useCallback(async () => {
@@ -233,7 +235,12 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     accountsRef.current = list;
   }, []);
 
+  /* Newest preview read wins. A slow read started before a slot edit must not
+   * land after it and put the old calendar set back on Today. */
+  const previewSeq = React.useRef(0);
+
   const refreshPreview = React.useCallback(async () => {
+    const seq = ++previewSeq.current;
     const s = settingsRef.current;
     const slots = activeSlots(s);
     const reader = makeReader(slots.map((x) => x.calendarIds));
@@ -243,13 +250,31 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       for (let i = 0; i < slots.length; i++) {
         out.push(await readWindow(reader, i, from, MAX_DAYS_PER_WINDOW));
       }
-      setPreview(out);
+      if (seq === previewSeq.current) setPreview(out);
     } catch {
       /* A preview is a courtesy, and this runs during boot with nothing to catch a
        * throw. Keep the last preview rather than clearing it - stale beats blank, and
        * a real sync says what actually happened. */
     }
   }, []);
+
+  /* Only what changes a preview's content: which calendars feed the active slots.
+   * Re-reading on a display-name edit would spend a Google request for nothing. */
+  const previewKey = React.useMemo(
+    () =>
+      activeSlots(settings)
+        .map((s) => s.calendarIds.join(','))
+        .join('|'),
+    [settings]
+  );
+
+  /* Editing a slot has to land on Today immediately. The preview used to change
+   * only at boot or after a sync, so a removed calendar stayed on the panel until
+   * the app was reopened. */
+  React.useEffect(() => {
+    if (!ready) return;
+    void refreshPreview();
+  }, [ready, previewKey, refreshPreview]);
 
   const sync = React.useCallback(async (): Promise<SyncResult | null> => {
     if (syncingRef.current) return null;
@@ -276,6 +301,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       if (state !== 'PoweredOn') throw new Error(`Bluetooth is ${state.toLowerCase()}`);
       const slots = activeSlots(s);
       const slotIds = slots.map((x) => x.calendarIds);
+      const configured = slotIds.some((ids) => ids.length > 0);
       const now = new Date();
       const result = await runSync({
         transport,
@@ -293,12 +319,16 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       });
 
       setLastResult(result);
-      void saveLastSync(result, false);
+      /* No calendars means CONFIG only set the clock; recording that as a sync
+       * would claim days were sent when there was nothing to send. */
+      if (configured || result.outcome === 'failed' || result.outcome === 'no-device') {
+        void saveLastSync(result, false);
+      }
       if (result.status) {
         setBoard({ at: Date.now(), status: result.status });
         void saveBoardStatus(result.status);
       }
-      if (result.outcome === 'synced' || result.outcome === 'up-to-date') {
+      if (configured && (result.outcome === 'synced' || result.outcome === 'up-to-date')) {
         setLastSyncAt(Date.now());
         setLastSyncBackground(false);
         // A successful sync against a scanned board is also how a board gets paired:
@@ -383,7 +413,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
         setAccountBusy(false);
       }
     },
-    [write],
+    [write]
   );
 
   /* Google's calendar list changes without telling anyone - a calendar shared with
@@ -397,9 +427,10 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       setAccounts(list);
       accountsRef.current = list;
     } catch (err) {
-      const list = await patchAccount(account.id, {
-        authError: err instanceof Error ? err.message : String(err),
-      });
+      /* A network failure is weather, not a dead grant. Persisting it as
+       * authError made the account ask for a sign-in it did not need. */
+      if (!(err instanceof GoogleAuthError)) return;
+      const list = await patchAccount(account.id, { authError: err.message });
       setAccounts(list);
       accountsRef.current = list;
     } finally {
@@ -416,7 +447,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       });
       await sync();
     },
-    [sync, write],
+    [sync, write]
   );
 
   const disconnect = React.useCallback(() => {
@@ -454,9 +485,11 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
       setGoogleClientIdState(await loadGoogleClientId());
 
       setReady(true);
-      await refreshPreview();
+      /* A note pulled by the headless link while this app was closed may have
+       * died before its task was created. The launch is the retry. */
+      void sweepTodoist().catch(() => undefined);
     })();
-  }, [loadAccountList, refreshBoard, refreshLinkStatus, refreshPreview]);
+  }, [loadAccountList, refreshBoard, refreshLinkStatus]);
 
   /* Sync when the app comes to the foreground, and re-read the account list.
    *

@@ -44,10 +44,7 @@ export async function loadLastSync(): Promise<SyncRecord | null> {
   }
 }
 
-export async function saveLastSync(
-  result: SyncResult,
-  background: boolean,
-): Promise<void> {
+export async function saveLastSync(result: SyncResult, background: boolean): Promise<void> {
   const record: SyncRecord = {
     at: Date.now(),
     outcome: result.outcome,

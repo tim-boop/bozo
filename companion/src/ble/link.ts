@@ -61,12 +61,7 @@ import type { BleTransport } from './transport.ts';
 import { saveBoardStatus } from '../store/boardstatus.ts';
 import { saveLastSync } from '../store/lastsync.ts';
 import { LinkEvent, saveLinkState } from '../store/linkstate.ts';
-import {
-  activeSlots,
-  loadSettings,
-  phoneNameForWire,
-  type Settings,
-} from '../store/settings.ts';
+import { activeSlots, loadSettings, phoneNameForWire, type Settings } from '../store/settings.ts';
 
 const log = (m: string) => console.log(`[link] ${m}`);
 
@@ -127,7 +122,7 @@ async function write(
   transport: BleTransport,
   char: string,
   opcode: Opcode,
-  message: Uint8Array,
+  message: Uint8Array
 ): Promise<void> {
   for (const frame of toFrames(opcode, message, transport.frameLimit?.())) {
     await transport.writeFrame(char, frame);
@@ -349,19 +344,22 @@ function noteBoardStatus(s: DeviceStatus): void {
     if (wake && wake * 1000 > Date.now()) {
       setLinkNotification(
         `Display asleep until ${clockTime(wake)}`,
-        `Battery ${battery}. It wakes on its own, or when you press a button.`,
+        `Battery ${battery}. It wakes on its own, or when you press a button.`
       );
-      sleepTimer = setTimeout(() => {
-        sleepTimer = null;
-        setLinkNotification(
-          'Display asleep',
-          `Battery ${battery}. It wakes on its own, or when you press a button.`,
-        );
-      }, wake * 1000 - Date.now() + 1000);
+      sleepTimer = setTimeout(
+        () => {
+          sleepTimer = null;
+          setLinkNotification(
+            'Display asleep',
+            `Battery ${battery}. It wakes on its own, or when you press a button.`
+          );
+        },
+        wake * 1000 - Date.now() + 1000
+      );
     } else {
       setLinkNotification(
         'Display asleep',
-        `Battery ${battery}. It wakes on its own, or when you press a button.`,
+        `Battery ${battery}. It wakes on its own, or when you press a button.`
       );
     }
     return;
@@ -383,7 +381,11 @@ function clockTime(epochSec: number): string {
 async function catchUp(transport: BleTransport, digests: Map<number, DeviceDigest>) {
   const s: Settings = await loadSettings();
   const slots = activeSlots(s);
-  const reader = makeReader(slots.map((x) => x.calendarIds), { log });
+  const configured = slots.some((slot) => slot.calendarIds.length > 0);
+  const reader = makeReader(
+    slots.map((x) => x.calendarIds),
+    { log }
+  );
   const now = new Date();
   const from = windowStart(now);
 
@@ -402,7 +404,7 @@ async function catchUp(transport: BleTransport, digests: Map<number, DeviceDiges
        * but once the standing link is on it becomes the path that actually runs, so
        * leaving it out meant renaming the phone never reached the board. */
       phoneName: phoneNameForWire(s.phoneName),
-    }),
+    })
   );
 
   await until(() => digests.size >= slots.length, DIGEST_MS);
@@ -417,6 +419,7 @@ async function catchUp(transport: BleTransport, digests: Map<number, DeviceDiges
   }
   mark(LinkEvent.CaughtUp, `sent ${sent} day(s)`);
 
+  if (!configured) return;
   await saveLastSync(
     {
       outcome: sent > 0 ? 'synced' : 'up-to-date',
@@ -426,7 +429,7 @@ async function catchUp(transport: BleTransport, digests: Map<number, DeviceDiges
       slots: [],
       status: null,
     },
-    true,
+    true
   );
 }
 
@@ -436,11 +439,14 @@ async function answer(
   transport: BleTransport,
   slot: number,
   from: CalDate,
-  dayCount: number,
+  dayCount: number
 ): Promise<void> {
   const s = await loadSettings();
   const slots = activeSlots(s);
-  const reader = makeReader(slots.map((x) => x.calendarIds), { log });
+  const reader = makeReader(
+    slots.map((x) => x.calendarIds),
+    { log }
+  );
   const span = Math.min(dayCount, MAX_DAYS_PER_WINDOW);
   const win = await readWindow(reader, slot, from, span);
   const plan = planSync(win, null);

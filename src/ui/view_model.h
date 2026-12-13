@@ -26,7 +26,7 @@ enum class NoteStage : uint8_t {
  * input/, app/ and hardware. Pointer fields are borrowed for the duration of
  * the render only (the app owns the backing storage). */
 struct ViewModel {
-  const char *date_label;   // spine text, e.g. "TUESDAY 22 JUL"
+  const char *date_label;  // spine text, e.g. "TUESDAY 22 JUL"
 
   /* The two status flags. nullptr on either means "don't draw this flag" - the
    * same absent-means-absent idiom as `placeholder` below.

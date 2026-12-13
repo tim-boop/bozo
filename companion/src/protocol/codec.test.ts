@@ -88,7 +88,7 @@ test('events are sorted defensively on encode', () => {
   const out = decodeWindow(encodeWindow(unsorted));
   assert.deepEqual(
     out.days[0].events.map((e) => e.title),
-    ['Early', 'Late'],
+    ['Early', 'Late']
   );
 });
 
@@ -121,7 +121,7 @@ test('a maximal single day encodes and decodes', () => {
         Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
           startMin: e * 45,
           title: `Event ${e}`,
-        })),
+        }))
       ),
     ],
   };
@@ -138,8 +138,8 @@ test('a window past MAX_WINDOW_BYTES is refused rather than half-stored', () => 
       Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
         startMin: e * 45,
         title: 'x'.repeat(TITLE_BYTES),
-      })),
-    ),
+      }))
+    )
   );
   const win: DayWindow = { slot: 0, from: { year: 2026, month: 9, day: 1 }, days };
   assert.ok(windowByteLength(win) > MAX_WINDOW_BYTES);
@@ -171,8 +171,8 @@ test('framing round-trips a multi-frame window', () => {
   const days = Array.from({ length: MAX_DAYS_PER_WINDOW }, (_, i) =>
     day(
       1 + i,
-      Array.from({ length: 8 }, (_, e) => ({ startMin: e * 90, title: `Meeting ${e}` })),
-    ),
+      Array.from({ length: 8 }, (_, e) => ({ startMin: e * 90, title: `Meeting ${e}` }))
+    )
   );
   const win: DayWindow = { slot: 1, from: { year: 2026, month: 9, day: 1 }, days };
   const message = encodeWindow(win);
@@ -288,7 +288,7 @@ test('config carries the phone name when set', () => {
     epochUtc: 1755820800,
     tzOffsetMin: 60,
     slotNames: ['Family'],
-    phoneName: "Test Phone",
+    phoneName: 'Test Phone',
   };
   assert.deepEqual(decodeConfig(encodeConfig(cfg)), cfg);
 });
@@ -305,6 +305,10 @@ test('an over-long phone name truncates rather than getting refused', () => {
 });
 
 test('a day with no events is 5 bytes on the wire', () => {
-  const empty: DayWindow = { slot: 0, from: { year: 2026, month: 8, day: 22 }, days: [day(22, [])] };
+  const empty: DayWindow = {
+    slot: 0,
+    from: { year: 2026, month: 8, day: 22 },
+    days: [day(22, [])],
+  };
   assert.equal(encodeWindow(empty).length, WINDOW_HEADER + 5);
 });

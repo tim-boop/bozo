@@ -65,9 +65,7 @@ const char kFakeTranscript[] =
 int16_t g_capture_buf[kCaptureChunkSamples];
 int16_t g_writer_buf[kCaptureChunkSamples];
 
-bool time_reached(uint32_t deadline) {
-  return (int32_t)(millis() - deadline) >= 0;
-}
+bool time_reached(uint32_t deadline) { return (int32_t)(millis() - deadline) >= 0; }
 
 void copy_text(char *dst, size_t cap, const char *src) {
   if (cap == 0) return;
@@ -84,9 +82,7 @@ void enter_stage(ui::NoteStage stage, uint32_t now, uint32_t hold_ms) {
   panel_mark_dirty();
 }
 
-void show_toast(ui::NoteStage stage) {
-  enter_stage(stage, millis(), kNoteToastMs);
-}
+void show_toast(ui::NoteStage stage) { enter_stage(stage, millis(), kNoteToastMs); }
 
 void apply_transcript(const char *text, uint8_t status) {
   g_connect_deadline_ms = 0;
@@ -106,8 +102,7 @@ void apply_transcript(const char *text, uint8_t status) {
 }
 
 void start_post_release(uint32_t released_ms) {
-  g_note_duration_ms =
-      (uint32_t)((uint64_t)g_samples * 1000u / data::kNoteSampleRate);
+  g_note_duration_ms = (uint32_t)((uint64_t)g_samples * 1000u / data::kNoteSampleRate);
   g_transcript[0] = '\0';
 #ifdef CAL_FAKE_TRANSCRIPT
   g_connect_deadline_ms = 0;
@@ -137,9 +132,9 @@ void capture_task(void *) {
 
     size_t sent = 0;
     while (sent < (size_t)got) {
-      const size_t wrote = xStreamBufferSend(
-          g_stream, (const uint8_t *)g_capture_buf + sent,
-          (size_t)got - sent, pdMS_TO_TICKS(100));
+      const size_t wrote =
+          xStreamBufferSend(g_stream, (const uint8_t *)g_capture_buf + sent,
+                            (size_t)got - sent, pdMS_TO_TICKS(100));
       if (wrote == 0) {
         if (!g_ring_logged) {
           g_ring_logged = true;
@@ -159,8 +154,8 @@ void capture_task(void *) {
 
 void writer_task(void *) {
   for (;;) {
-    const size_t got = xStreamBufferReceive(g_stream, g_writer_buf,
-                                            sizeof(g_writer_buf), pdMS_TO_TICKS(50));
+    const size_t got = xStreamBufferReceive(g_stream, g_writer_buf, sizeof(g_writer_buf),
+                                            pdMS_TO_TICKS(50));
     if (got > 0) {
       data::note_store_write_pcm(g_writer_buf, got / 2);
       continue;
@@ -216,9 +211,8 @@ void finish_session() {
     g_stream = nullptr;
   }
 
-  const bool saved =
-      !g_discard && g_samples > 0 &&
-      data::note_store_finish_capture(platform::clock_epoch());
+  const bool saved = !g_discard && g_samples > 0 &&
+                     data::note_store_finish_capture(platform::clock_epoch());
   if (!saved) data::note_store_abort_capture();
 
   platform::led_set_recording(false);
@@ -281,9 +275,8 @@ bool record_start() {
   g_phase = Phase::Recording;
   platform::led_set_recording(true);
 
-  if (xTaskCreatePinnedToCore(writer_task, "note_writer", kWriterTaskStack,
-                              nullptr, kWriterPriority, &g_writer_task,
-                              kTaskCore) != pdPASS) {
+  if (xTaskCreatePinnedToCore(writer_task, "note_writer", kWriterTaskStack, nullptr,
+                              kWriterPriority, &g_writer_task, kTaskCore) != pdPASS) {
     g_phase = Phase::Idle;
     platform::led_set_recording(false);
     platform::audio_record_close();
@@ -294,9 +287,8 @@ bool record_start() {
     return false;
   }
 
-  if (xTaskCreatePinnedToCore(capture_task, "note_capture", kCaptureTaskStack,
-                              nullptr, kCapturePriority, &g_capture_task,
-                              kTaskCore) != pdPASS) {
+  if (xTaskCreatePinnedToCore(capture_task, "note_capture", kCaptureTaskStack, nullptr,
+                              kCapturePriority, &g_capture_task, kTaskCore) != pdPASS) {
     g_capture_done = true;
     g_phase = Phase::Idle;
     platform::led_set_recording(false);
@@ -327,48 +319,46 @@ void record_tick() {
 
   const uint32_t now = millis();
   switch (g_stage) {
-  case ui::NoteStage::Transcribing:
+    case ui::NoteStage::Transcribing:
 #ifdef CAL_FAKE_TRANSCRIPT
-    if (time_reached(g_stage_deadline_ms)) {
-      apply_transcript(kFakeTranscript, 0);
-      break;
-    }
-#endif
-    if (g_connect_deadline_ms != 0) {
-      if (platform::ble_connected()) {
-        g_connect_deadline_ms = 0;
-        /* The connect wait is its own budget; a link established on its last
-         * second still gets the full transfer window. */
-        g_stage_deadline_ms = now + kNoteTranscribeTimeoutMs;
-      } else if (time_reached(g_connect_deadline_ms)) {
-        show_toast(ui::NoteStage::SavedOffline);
+      if (time_reached(g_stage_deadline_ms)) {
+        apply_transcript(kFakeTranscript, 0);
         break;
       }
-    }
-    if (g_connect_deadline_ms == 0 && time_reached(g_stage_deadline_ms))
-      show_toast(ui::NoteStage::SavedOffline);
-    break;
+#endif
+      if (g_connect_deadline_ms != 0) {
+        if (platform::ble_connected()) {
+          g_connect_deadline_ms = 0;
+          /* The connect wait is its own budget; a link established on its last
+         * second still gets the full transfer window. */
+          g_stage_deadline_ms = now + kNoteTranscribeTimeoutMs;
+        } else if (time_reached(g_connect_deadline_ms)) {
+          show_toast(ui::NoteStage::SavedOffline);
+          break;
+        }
+      }
+      if (g_connect_deadline_ms == 0 && time_reached(g_stage_deadline_ms))
+        show_toast(ui::NoteStage::SavedOffline);
+      break;
 
-  case ui::NoteStage::Transcript:
-  case ui::NoteStage::SavedOffline:
-  case ui::NoteStage::Error:
-    if (time_reached(g_stage_deadline_ms)) {
-      g_stage = ui::NoteStage::None;
-      g_stage_deadline_ms = 0;
-      g_transcript[0] = '\0';
-      panel_mark_dirty();
-    }
-    break;
+    case ui::NoteStage::Transcript:
+    case ui::NoteStage::SavedOffline:
+    case ui::NoteStage::Error:
+      if (time_reached(g_stage_deadline_ms)) {
+        g_stage = ui::NoteStage::None;
+        g_stage_deadline_ms = 0;
+        g_transcript[0] = '\0';
+        panel_mark_dirty();
+      }
+      break;
 
-  case ui::NoteStage::None:
-  case ui::NoteStage::Recording:
-    break;
+    case ui::NoteStage::None:
+    case ui::NoteStage::Recording:
+      break;
   }
 }
 
-bool record_busy() {
-  return g_phase != Phase::Idle || g_stage != ui::NoteStage::None;
-}
+bool record_busy() { return g_phase != Phase::Idle || g_stage != ui::NoteStage::None; }
 
 uint32_t record_elapsed_ms() {
   if (g_phase == Phase::Idle) return 0;

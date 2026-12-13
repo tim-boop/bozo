@@ -16,6 +16,6 @@ void panel_boot_cold();
  * established that the panel was left valid across sleep. */
 void panel_boot_warm();
 
-} // namespace platform
+}  // namespace platform
 
-#endif // PLATFORM_PANEL_BOOT_H
+#endif  // PLATFORM_PANEL_BOOT_H

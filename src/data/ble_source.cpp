@@ -240,8 +240,8 @@ bool send_status(const BleStatus &s) {
 
 void send_request(uint8_t slot) {
   uint8_t buf[kRequestBytes];
-  const size_t n = wire_encode_request(buf, sizeof(buf), slot, g_want[slot].from,
-                                       g_want[slot].count);
+  const size_t n =
+      wire_encode_request(buf, sizeof(buf), slot, g_want[slot].from, g_want[slot].count);
   if (n == 0) return;
   if (platform::ble_notify(platform::BleChannel::Request, buf, n)) {
     g_want[slot].notified = true;
@@ -354,9 +354,8 @@ void ble_source_tick(const BleStatus &status) {
     }
   }
 
-  if (connected && (g_send_digest ||
-                    (now < g_digest_repeat_until_ms &&
-                     now - g_last_digest_ms >= kDigestResendMs))) {
+  if (connected && (g_send_digest || (now < g_digest_repeat_until_ms &&
+                                      now - g_last_digest_ms >= kDigestResendMs))) {
     g_send_digest = false;
     g_last_digest_ms = now;
     for (uint8_t s = 0; s < kMaxSlots; s++) send_digest(s);

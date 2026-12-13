@@ -1,7 +1,6 @@
 #include "platform/power.h"
 
 #include <Arduino.h>  // delay(), Serial
-
 #include <driver/gpio.h>
 #include <esp_rom_sys.h>  // esp_rom_delay_us()
 
@@ -10,7 +9,8 @@
 
 #ifdef CAL_RAIL_PROBE
 #include <driver/i2c_master.h>
-#include "port_i2c.h"                // I2cMasterBus (vendored; see platformio.ini -I)
+
+#include "port_i2c.h"  // I2cMasterBus (vendored; see platformio.ini -I)
 #endif
 
 namespace platform {
@@ -133,16 +133,21 @@ namespace {
  * probe both. The RTC and the temp/humidity sensor are the CONTROLS - they sit on
  * the always-on 3V3 rail, so if they stop answering the BUS is broken, whereas a
  * lone ES8311 dropping out just means EXIO1 is its supply. */
-struct BusDev { uint8_t addr; const char *name; };
+struct BusDev {
+  uint8_t addr;
+  const char *name;
+};
 constexpr BusDev kBusDevs[] = {
-    {0x18, "es8311"},   {0x19, "es8311'"},
-    {0x20, "tca9554"},  {I2C_RTC_DEV_Address, "rtc"},
+    {0x18, "es8311"},
+    {0x19, "es8311'"},
+    {0x20, "tca9554"},
+    {I2C_RTC_DEV_Address, "rtc"},
     {I2C_SHTC3_DEV_Address, "shtc3"},
 };
 
 i2c_master_bus_handle_t probe_bus() {
-  I2cMasterBus *bus = I2cMasterBus::requestInstance(
-      ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN, ESP32_I2C_DEV_NUM);
+  I2cMasterBus *bus = I2cMasterBus::requestInstance(ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN,
+                                                    ESP32_I2C_DEV_NUM);
   return bus == nullptr ? nullptr : bus->Get_I2cBusHandle();
 }
 

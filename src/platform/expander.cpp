@@ -6,11 +6,10 @@
 // Vendored audio stack headers (lib/waveshare_audio); the -I paths that make
 // them resolvable live in platformio.ini. IO_EXPANDER_PIN_NUM_k == (1<<k), so
 // the raw masks this module hands around pass straight through.
-#include "esp_io_expander.h"           // esp_io_expander_handle_t, set_dir/set_level
-#include "esp_io_expander_tca9554.h"   // esp_io_expander_new_i2c_tca9554()
-#include "port_i2c.h"                  // I2cMasterBus
-
-#include "platform/epaper_config.h"    // I2C pins
+#include "esp_io_expander.h"          // esp_io_expander_handle_t, set_dir/set_level
+#include "esp_io_expander_tca9554.h"  // esp_io_expander_new_i2c_tca9554()
+#include "platform/epaper_config.h"   // I2C pins
+#include "port_i2c.h"                 // I2cMasterBus
 
 namespace platform {
 
@@ -29,8 +28,8 @@ bool expander_init() {
 
   // The I2C bus is a shared singleton - the codec stack grabs the same port via
   // the IDF driver registry, so requesting it here and there is fine.
-  I2cMasterBus *bus = I2cMasterBus::requestInstance(
-      ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN, ESP32_I2C_DEV_NUM);
+  I2cMasterBus *bus = I2cMasterBus::requestInstance(ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN,
+                                                    ESP32_I2C_DEV_NUM);
   if (bus == nullptr) return false;
 
   if (esp_io_expander_new_i2c_tca9554(bus->Get_I2cBusHandle(),
@@ -45,8 +44,7 @@ bool expander_init() {
 bool expander_set_dir_output(uint32_t pin_mask) {
   if (!g_ok) return false;
   xSemaphoreTake(g_lock, portMAX_DELAY);
-  const bool r =
-      esp_io_expander_set_dir(g_exp, pin_mask, IO_EXPANDER_OUTPUT) == ESP_OK;
+  const bool r = esp_io_expander_set_dir(g_exp, pin_mask, IO_EXPANDER_OUTPUT) == ESP_OK;
   xSemaphoreGive(g_lock);
   return r;
 }

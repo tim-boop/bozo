@@ -1,4 +1,7 @@
 #include "app/power.h"
+
+#include <stdint.h>
+
 #include "HardwareSerial.h"
 #include "app/nav.h"
 #include "app/panel.h"
@@ -19,7 +22,6 @@
 #include "platform/persist.h"
 #include "platform/power.h"
 #include "version.h"
-#include <stdint.h>
 
 namespace app {
 
@@ -68,8 +70,8 @@ constexpr uint32_t kSleepNormalSec = 60u * 60u;
 constexpr uint32_t kSleepLowSec = 15u * 60u;
 #endif
 
-constexpr int kQuietStartMin = 23 * 60;   // 23:00
-constexpr int kQuietEndMin = 6 * 60 + 30; // 06:30
+constexpr int kQuietStartMin = 23 * 60;    // 23:00
+constexpr int kQuietEndMin = 6 * 60 + 30;  // 06:30
 constexpr uint32_t kSleepQuietSec = 3u * 60u * 60u;
 
 // Added to a boundary wake so it never fires before the minute turns.
@@ -99,7 +101,7 @@ void apply_battery_reading(int mv) {
     return;
   }
   if (!usb_host && mv <= kBattCriticalMv) {
-    power_shutdown("BATTERY\nEMPTY"); // on battery: does not return
+    power_shutdown("BATTERY\nEMPTY");  // on battery: does not return
     return;
   }
   g_on_usb = usb_host || (mv >= kUsbThresholdMv);
@@ -114,24 +116,20 @@ void apply_battery_reading(int mv) {
   else if (g_low_batt && mv >= kBattWarnExitMv)
     g_low_batt = false;
   platform::led_set_low_battery(g_low_batt);
-  platform::persist_set_batt_low(g_low_batt); // carry the flag across sleeps
+  platform::persist_set_batt_low(g_low_batt);  // carry the flag across sleeps
 }
 
 uint8_t battery_pct(int mv) {
-  if (mv < 0)
-    return 0;
-  static const int kCurve[][2] = {{3300, 0},  {3500, 10}, {3650, 25},
-                                  {3750, 45}, {3850, 65}, {3950, 80},
-                                  {4050, 92}, {4200, 100}};
+  if (mv < 0) return 0;
+  static const int kCurve[][2] = {{3300, 0},  {3500, 10}, {3650, 25}, {3750, 45},
+                                  {3850, 65}, {3950, 80}, {4050, 92}, {4200, 100}};
   constexpr int kPoints = (int)(sizeof(kCurve) / sizeof(kCurve[0]));
-  if (mv <= kCurve[0][0])
-    return 0;
+  if (mv <= kCurve[0][0]) return 0;
   for (int i = 1; i < kPoints; i++) {
     if (mv < kCurve[i][0]) {
       const int span = kCurve[i][0] - kCurve[i - 1][0];
       const int rise = kCurve[i][1] - kCurve[i - 1][1];
-      return (uint8_t)(kCurve[i - 1][1] +
-                       (mv - kCurve[i - 1][0]) * rise / span);
+      return (uint8_t)(kCurve[i - 1][1] + (mv - kCurve[i - 1][0]) * rise / span);
     }
   }
   return 100;
@@ -139,10 +137,9 @@ uint8_t battery_pct(int mv) {
 
 bool in_quiet_hours() {
 #ifdef CAL_SLEEP_TEST
-  return false; // the compressed test cycle must not be swallowed by a 3h sleep
+  return false;  // the compressed test cycle must not be swallowed by a 3h sleep
 #else
-  if (platform::clock_epoch() == 0)
-    return false; // no real clock: never quiet
+  if (platform::clock_epoch() == 0) return false;  // no real clock: never quiet
   const int m = platform::clock_now().minutes;
   return m >= kQuietStartMin || m < kQuietEndMin;
 #endif
@@ -153,7 +150,7 @@ bool fetch_outstanding(const NavState &nav) {
   return src != nullptr && src->anyPending();
 }
 
-} // namespace
+}  // namespace
 
 // first battery read at boot: seeds low-batt + interactive, logs the wake
 void power_boot_reading(platform::WakeCause cause) {
@@ -164,15 +161,14 @@ void power_boot_reading(platform::WakeCause cause) {
   apply_battery_reading(g_last_batt_mv);
   g_last_batt_ms = millis();
   static const char *kCauseStr[] = {"COLD", "TIMER", "BUTTON"};
-  Serial.printf("[power] wake=%s batt=%dmV usb=%d low=%d\n",
-                kCauseStr[(int)cause], boot_mv, g_on_usb, g_low_batt);
+  Serial.printf("[power] wake=%s batt=%dmV usb=%d low=%d\n", kCauseStr[(int)cause],
+                boot_mv, g_on_usb, g_low_batt);
 }
 
 // sample the battery on a slow cadence during the interactive loop
 void power_battery_tick() {
   const uint32_t now = millis();
-  if (now - g_last_batt_ms < kBattReadIntervalMs)
-    return;
+  if (now - g_last_batt_ms < kBattReadIntervalMs) return;
   g_last_batt_ms = now;
   const int mv = platform::battery_millivolts();
   g_last_batt_mv = mv;
@@ -191,21 +187,15 @@ bool power_on_usb() { return g_on_usb; }
 
 // on battery: has the idle window lapsed with nothing left to do?
 bool power_should_sleep(const NavState &nav) {
-  if (record_busy())
-    return false;
-  if (g_on_usb)
-    return false;
+  if (record_busy()) return false;
+  if (g_on_usb) return false;
   const uint32_t idle = millis() - g_last_activity_ms;
   uint32_t window = kActiveWindowMs;
   // A background wake ends when the exchange does, not when a timer says so.
-  if (!g_interactive)
-    window = platform::ble_connected() ? kSyncQuietMs : kSyncWindowMs;
-  if (idle < window)
-    return false;
-  if (panel_dirty())
-    return false;
-  if (fetch_outstanding(nav) && idle < window + kFetchGraceMs)
-    return false;
+  if (!g_interactive) window = platform::ble_connected() ? kSyncQuietMs : kSyncWindowMs;
+  if (idle < window) return false;
+  if (panel_dirty()) return false;
+  if (fetch_outstanding(nav) && idle < window + kFetchGraceMs) return false;
   return true;
 }
 
@@ -235,13 +225,12 @@ void power_go_to_sleep(const NavState &nav) {
   }
   platform::persist_set_batt_low(g_low_batt);
   platform::led_set_low_battery(false);
-  platform::led_tick(); // physically drive the LED dark before we stop
+  platform::led_tick();  // physically drive the LED dark before we stop
 
   // Normal cadence, unless today's next event starts sooner so the highlight
   // advances on time. Quiet hours stretch it; a low battery opts out.
   const bool quiet = in_quiet_hours() && !g_low_batt;
-  uint32_t sec =
-      g_low_batt ? kSleepLowSec : (quiet ? kSleepQuietSec : kSleepNormalSec);
+  uint32_t sec = g_low_batt ? kSleepLowSec : (quiet ? kSleepQuietSec : kSleepNormalSec);
   if (have_today && !quiet) {
     const int now_min = platform::clock_now().minutes;
     const int next_min = model::next_boundary_after(today_events, now_min);
@@ -275,8 +264,7 @@ void power_go_to_sleep(const NavState &nav) {
   // must not find a stale "valid" in flash.
   if (panel_settled) {
     platform::PanelState panel;
-    if (!platform::persist_panel_state(&panel))
-      panel = platform::PanelState{};
+    if (!platform::persist_panel_state(&panel)) panel = platform::PanelState{};
     panel.valid = true;
     panel.content_hash = view_shown_content_hash();
     panel.day = nav.day;
@@ -305,12 +293,13 @@ void power_go_to_sleep(const NavState &nav) {
   // watchdog.
   esp_task_wdt_delete(nullptr);
 
-  Serial.printf("[power] deep sleep %us (low=%d interactive=%d idle=%lums) - "
-                "USB serial drops now\n",
-                (unsigned)sec, g_low_batt, (int)g_interactive,
-                (unsigned long)(millis() - g_last_activity_ms));
+  Serial.printf(
+      "[power] deep sleep %us (low=%d interactive=%d idle=%lums) - "
+      "USB serial drops now\n",
+      (unsigned)sec, g_low_batt, (int)g_interactive,
+      (unsigned long)(millis() - g_last_activity_ms));
   Serial.flush();
-  delay(50); // let the line reach the host before the CPU stops
+  delay(50);  // let the line reach the host before the CPU stops
   platform::sleep_enter_deep(sec);
 }
 
@@ -318,24 +307,16 @@ void power_go_to_sleep(const NavState &nav) {
  * waking on either button. Every bail-out is something that breaks if the CPU
  * stops; see hazards.md 14b. */
 void power_idle_light_sleep(const NavState &nav) {
-  if (record_busy())
-    return; // capture must keep the CPU running
-  if (g_on_usb)
-    return;
-  if ((bool)Serial)
-    return; // a host is watching the log
+  if (record_busy()) return;  // capture must keep the CPU running
+  if (g_on_usb) return;
+  if ((bool)Serial) return;  // a host is watching the log
   // Light sleep stops the modem, so a napping board can't answer a CONNECT_IND;
   // bail whenever the radio is up.
-  if (platform::ble_up())
-    return;
-  if (fetch_outstanding(nav))
-    return; // it would only have to wake again
-  if (!input::buttons_idle())
-    return; // a gesture is being timed
-  if (!panel_idle())
-    return; // a write is on its way to the glass
-  if (platform::audio_busy())
-    return; // I2S DMA is mid-click
+  if (platform::ble_up()) return;
+  if (fetch_outstanding(nav)) return;  // it would only have to wake again
+  if (!input::buttons_idle()) return;  // a gesture is being timed
+  if (!panel_idle()) return;           // a write is on its way to the glass
+  if (platform::audio_busy()) return;  // I2S DMA is mid-click
 
   ledger_note_light_sleep(platform::sleep_light(kLightSleepMs));
 }
@@ -344,8 +325,8 @@ void power_idle_light_sleep(const NavState &nav) {
 void power_shutdown(const char *msg) {
   if (record_busy()) record_stop();  // finalise before the rail is cut
   panel_show_message(msg);
-  platform::persist_panel_invalidate(); // the glass is a splash, not resting
-  ledger_flush(); // on battery the rail cut below ends execution
+  platform::persist_panel_invalidate();  // the glass is a splash, not resting
+  ledger_flush();                        // on battery the rail cut below ends execution
   platform::power_off();
 }
 
@@ -364,9 +345,8 @@ data::BleStatus power_ble_status(const NavState &nav) {
   s.fw_minor = BOZO_VERSION_MINOR;
   s.fw_patch = BOZO_VERSION_PATCH;
   // Awake, so no next wake to quote; power_go_to_sleep() overrides this.
-  s.state =
-      g_interactive ? data::BoardState::Interactive : data::BoardState::Syncing;
+  s.state = g_interactive ? data::BoardState::Interactive : data::BoardState::Syncing;
   s.next_wake_epoch = 0;
   return s;
 }
-} // namespace app
+}  // namespace app

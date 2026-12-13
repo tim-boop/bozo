@@ -2,104 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------------------------------------------------------------------------
- * THE PALETTE. Read docs/STYLE.md before changing anything here.
- *
- * Two ideas, both deliberate:
- *
- * 1. NO GREY GROUND. Light mode is pure white, dark mode is near-black. There is
- *    no "off-white card on a grey page" layer cake, because that layering is the
- *    single loudest tell of a generated shadcn app. Depth comes from hairline
- *    borders only.
- *
- * 2. ONE POP COLOUR, and it is a variable. `--pop` is mustard by default and is
- *    the ONLY chromatic thing in the app. Swap it in one place (or at runtime -
- *    see lib/accents.ts) and the whole app follows.
- * ------------------------------------------------------------------------- */
+/* PAPER AND INK. Read ../DESIGN.md before changing anything here.
+ * Paper is warm white with ink; Ink is true black with ivory. The pop is a
+ * runtime variable set by lib/accent.tsx, so it is the only chromatic token. */
 
 @layer base {
   :root {
-    /* --- the pop. change this line, change the app. --- */
-    --pop: 43 74% 46%;              /* mustard */
-    --pop-foreground: 0 0% 6%;      /* text ON the pop - mustard needs ink, not paper */
+    /* --- the pop. change this line, change the accent. --- */
+    --pop: 42 89% 29%; /* mustard on paper - dark enough to read */
+    --pop-foreground: 0 0% 100%;
 
-    --background: 0 0% 100%;        /* pure white. not 98%. */
-    --foreground: 0 0% 4%;
+    --background: 40 50% 99%; /* warm white, not grey */
+    --foreground: 43 17% 7%;
 
-    /* Cards sit on the SAME ground as the page - a border separates them, not a
-     * fill. This is what keeps the app from looking like stacked panels. */
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 4%;
+    --card: 40 55% 99%;
+    --card-foreground: 43 17% 7%;
+    --popover: 40 55% 99%;
+    --popover-foreground: 43 17% 7%;
 
-    /* Primary is ink, not the pop. The pop is for signal, never for every button
-     * - a screen where the accent is on five things has no accent. */
-    --primary: 0 0% 4%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 43 17% 7%;
+    --primary-foreground: 40 55% 99%;
 
-    --secondary: 0 0% 94%;
-    --secondary-foreground: 0 0% 4%;
+    --secondary: 44 33% 94%;
+    --secondary-foreground: 43 17% 7%;
 
-    --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 38%;
+    --muted: 44 33% 94%;
+    --muted-foreground: 40 7% 35%;
+    --dim: 40 6% 40%;
 
-    --accent: 0 0% 94%;
-    --accent-foreground: 0 0% 4%;
+    --accent: 44 33% 94%;
+    --accent-foreground: 43 17% 7%;
 
-    --destructive: 0 70% 38%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 6 62% 41%;
+    --destructive-foreground: 40 55% 99%;
+    --success: 145 26% 34%;
 
-    /* Hairlines. The only structure in the app, so they carry the contrast the
-     * fills no longer do: 78% reads at arm's length without becoming a rule. */
-    --border: 0 0% 78%;
-    --input: 0 0% 78%;
-    --ring: 43 74% 46%;             /* focus uses the pop - the one place it earns it */
+    --border: 43 20% 84%;
+    --input: 43 20% 84%;
+    --ring: 42 89% 29%;
 
-    --radius: 0.125rem;             /* 2px. effectively square. */
+    --radius: 18px;
 
-    /* The board's outline and its buttons in components/panel-glyph.tsx - the
-     * only value that drawing needs of its own. Its paper and ink are the page's
-     * own --background / --foreground: the glyph follows the scheme rather than
-     * reproducing the e-paper's real black-on-white, because a white slab burning
-     * a hole in a near-black page is a worse reading of the device than an
-     * inverted one - and inverted, it reads as a terminal. */
-    --panel-case: 0 0% 62%;
+    /* The board's case in components/panel-glyph.tsx. The screen itself keeps
+     * the page's ink and paper, as it always has. */
+    --panel-case: 40 4% 53%;
+
+    /* Heatmap tints, replaced per accent by lib/accent.tsx. */
+    --heat-0: 44 33% 94%;
+    --heat-1: 41 56% 78%;
+    --heat-2: 40 56% 61%;
+    --heat-3: 41 67% 43%;
+    --heat-4: 42 89% 29%;
   }
 
   .dark:root {
-    --pop: 45 89% 56%;              /* mustard, lifted so it holds on near-black */
+    --pop: 40 78% 61%; /* mustard lifted for true black */
     --pop-foreground: 0 0% 6%;
 
-    --background: 0 0% 5%;          /* near-black, not slate, not zinc */
-    --foreground: 0 0% 97%;
+    --background: 0 0% 0%; /* the panel's inverse is a real black */
+    --foreground: 43 42% 92%;
 
-    --card: 0 0% 5%;
-    --card-foreground: 0 0% 97%;
-    --popover: 0 0% 7%;
-    --popover-foreground: 0 0% 97%;
+    --card: 30 5% 5%;
+    --card-foreground: 43 42% 92%;
+    --popover: 30 5% 5%;
+    --popover-foreground: 43 42% 92%;
 
-    --primary: 0 0% 96%;
-    --primary-foreground: 0 0% 5%;
+    --primary: 43 42% 92%;
+    --primary-foreground: 0 0% 6%;
 
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 97%;
+    --secondary: 35 10% 8%;
+    --secondary-foreground: 43 42% 92%;
 
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 65%;
+    --muted: 35 10% 8%;
+    --muted-foreground: 40 8% 62%;
+    --dim: 40 5% 51%;
 
-    --accent: 0 0% 15%;
-    --accent-foreground: 0 0% 97%;
+    --accent: 35 10% 8%;
+    --accent-foreground: 43 42% 92%;
 
-    --destructive: 0 65% 62%;
-    --destructive-foreground: 0 0% 96%;
+    --destructive: 10 100% 73%;
+    --destructive-foreground: 0 0% 6%;
+    --success: 140 25% 63%;
 
-    --border: 0 0% 28%;
-    --input: 0 0% 28%;
-    --ring: 45 89% 56%;
+    --border: 40 10% 12%;
+    --input: 40 10% 12%;
+    --ring: 40 78% 61%;
 
-    --radius: 0.125rem;
+    --radius: 18px;
 
-    --panel-case: 0 0% 46%;
+    --panel-case: 40 5% 43%;
+
+    --heat-0: 35 10% 8%;
+    --heat-1: 41 54% 20%;
+    --heat-2: 40 63% 34%;
+    --heat-3: 40 63% 47%;
+    --heat-4: 40 78% 61%;
   }
 }

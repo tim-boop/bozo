@@ -39,9 +39,7 @@ bool date_equal(const Date &a, const Date &b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-Date date_add_days(const Date &d, int delta) {
-  return from_days(to_days(d) + delta);
-}
+Date date_add_days(const Date &d, int delta) { return from_days(to_days(d) + delta); }
 
 int date_diff_days(const Date &a, const Date &b) {
   return (int)(to_days(a) - to_days(b));

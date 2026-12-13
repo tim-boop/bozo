@@ -18,11 +18,7 @@ const mk = (dayNum: number, events: CalEvent[]) => ({
   signature: eventListSignature(events),
 });
 
-const local = (
-  n: number,
-  mutate: (i: number) => CalEvent[] = () => [],
-  slot = 0,
-): DayWindow => ({
+const local = (n: number, mutate: (i: number) => CalEvent[] = () => [], slot = 0): DayWindow => ({
   slot,
   from: { year: 2026, month: 8, day: 1 },
   days: Array.from({ length: n }, (_, i) => mk(1 + i, mutate(i))),
@@ -88,7 +84,7 @@ test('a real content edit is detected through the signature', () => {
   const before = local(3, () => [{ startMin: 540, title: 'Standup' }]);
   const digest = digestOf(before);
   const after = local(3, (i) =>
-    i === 1 ? [{ startMin: 540, title: 'Standup (moved)' }] : [{ startMin: 540, title: 'Standup' }],
+    i === 1 ? [{ startMin: 540, title: 'Standup (moved)' }] : [{ startMin: 540, title: 'Standup' }]
   );
   const plan = planSync(after, digest);
   assert.equal(plan.window?.days.length, 1);
@@ -119,7 +115,7 @@ test('a span is trimmed from the far end to fit MAX_WINDOW_BYTES', () => {
     Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
       startMin: e * 45,
       title: 'x'.repeat(TITLE_BYTES),
-    })),
+    }))
   );
   const plan = planSync(heavy, null);
   assert.ok(plan.window);

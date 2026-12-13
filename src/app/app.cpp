@@ -47,25 +47,19 @@ constexpr uint8_t kMaxWarmWakes = 12;
 
 // True when both retained copies agree on a resting image safe to reuse after
 // sleep; any reset, fault or mismatch forces a cold init.
-bool can_wake_warm(const platform::WakeCause cause,
-                   platform::PanelState *rtc) {
-  if (cause != platform::WakeCause::Button)
-    return false;
+bool can_wake_warm(const platform::WakeCause cause, platform::PanelState *rtc) {
+  if (cause != platform::WakeCause::Button) return false;
   // A panel that only answered after a retry may have lost its RAM; do not
   // trust the old image.
-  if (platform::power_panel_faulted())
-    return false;
-  if (!platform::persist_panel_state(rtc) || !rtc->valid)
-    return false;
+  if (platform::power_panel_faulted()) return false;
+  if (!platform::persist_panel_state(rtc) || !rtc->valid) return false;
   if (rtc->warm_wakes >= kMaxWarmWakes) {
     Serial.println("[panel] warm-wake budget spent - full refresh");
     return false;
   }
   platform::PanelState nvs;
-  if (!platform::persist_panel_restore(&nvs) || !nvs.valid)
-    return false;
-  return nvs.content_hash == rtc->content_hash &&
-         nvs.source_index == rtc->source_index &&
+  if (!platform::persist_panel_restore(&nvs) || !nvs.valid) return false;
+  return nvs.content_hash == rtc->content_hash && nvs.source_index == rtc->source_index &&
          model::date_equal(nvs.day, rtc->day);
 }
 
@@ -94,7 +88,7 @@ bool bring_up_panel(const platform::WakeCause cause) {
     record_stop();
     Serial.flush();
     delay(50);
-    platform::sleep_enter_deep(kPanelFaultSleepSec); // never returns
+    platform::sleep_enter_deep(kPanelFaultSleepSec);  // never returns
   }
 
   if (platform::power_panel_faulted()) {
@@ -128,8 +122,7 @@ void watchdog_arm() {
   cfg.trigger_panic = true;
   const esp_err_t err = esp_task_wdt_reconfigure(&cfg);
   if (err != ESP_OK) {
-    Serial.printf("[wdt] reconfigure failed (%d) - loop watchdog NOT armed\n",
-                  err);
+    Serial.printf("[wdt] reconfigure failed (%d) - loop watchdog NOT armed\n", err);
     return;
   }
   if (esp_task_wdt_add(nullptr) != ESP_OK) {
@@ -139,7 +132,7 @@ void watchdog_arm() {
   Serial.printf("[wdt] loop watchdog armed at %ums\n", (unsigned)kWdtTimeoutMs);
 }
 
-} // namespace
+}  // namespace
 
 void begin() {
   const uint32_t t_begin = millis();
@@ -165,8 +158,7 @@ void begin() {
   platform::battery_init();
   input::buttons_init();
 
-  const bool record_first =
-      cause == platform::WakeCause::Button && input::pwr_pressed();
+  const bool record_first = cause == platform::WakeCause::Button && input::pwr_pressed();
   uint32_t t_audio = millis();
   if (record_first) {
     platform::audio_init(/*self_test=*/false);
@@ -189,11 +181,9 @@ void begin() {
   // A true power-off resets the internal RTC; restore the last synced epoch from
   // flash so the first paint shows the right day - the phone corrects it later.
   uint32_t saved_epoch = 0;
-  if (platform::clock_epoch() == 0 &&
-      platform::persist_load_clock(&saved_epoch)) {
+  if (platform::clock_epoch() == 0 && platform::persist_load_clock(&saved_epoch)) {
     platform::clock_adopt_epoch(saved_epoch);
-    Serial.printf("[clock] restored epoch %lu from flash\n",
-                  (unsigned long)saved_epoch);
+    Serial.printf("[clock] restored epoch %lu from flash\n", (unsigned long)saved_epoch);
   }
 
   // Before BLE/first paint so boot's own cost is measured; the only window into
@@ -206,14 +196,12 @@ void begin() {
   // A deep-sleep wake is a fresh boot, so restore the last view; clamp the
   // calendar since a reflash can shrink source_count() under the saved index.
   const uint8_t saved_cal = platform::persist_active_cal();
-  if (saved_cal < data::source_count())
-    g_nav.source_index = (int)saved_cal;
+  if (saved_cal < data::source_count()) g_nav.source_index = (int)saved_cal;
   model::Date saved_day;
-  if (cause != platform::WakeCause::ColdBoot &&
-      platform::persist_active_day(&saved_day))
+  if (cause != platform::WakeCause::ColdBoot && platform::persist_active_day(&saved_day))
     g_nav.day = saved_day;
 
-  power_boot_reading(cause); // may power_shutdown() on a dead cell
+  power_boot_reading(cause);  // may power_shutdown() on a dead cell
 
   // Button wake on battery: cache-only fast path (no radio). Cold boot / a wake
   // with the viewed day uncached / plugged-in: full bring-up.
@@ -223,13 +211,11 @@ void begin() {
     // Seed the live cache from the persisted viewed day +/-1 so paging is an
     // instant cache hit.
     if (rendered) {
-      if (data::CalendarSource *src =
-              data::source_at((size_t)g_nav.source_index)) {
+      if (data::CalendarSource *src = data::source_at((size_t)g_nav.source_index)) {
         model::EventList tmp;
         for (int off = -1; off <= 1; ++off) {
           const model::Date d = model::date_add_days(g_nav.day, off);
-          if (platform::persist_load_offline_day((uint8_t)g_nav.source_index, d,
-                                                 tmp)) {
+          if (platform::persist_load_offline_day((uint8_t)g_nav.source_index, d, tmp)) {
             src->seed(d, tmp);
           }
         }
@@ -244,13 +230,12 @@ void begin() {
   Serial.printf(
       "[boot] cause=%s warm=%d power=%lums panel=%lums audio=%lums paint=%lums "
       "flushes=%lu\n",
-      cause == platform::WakeCause::Button      ? "BUTTON"
-      : cause == platform::WakeCause::Timer     ? "TIMER"
-                                                : "COLD",
+      cause == platform::WakeCause::Button  ? "BUTTON"
+      : cause == platform::WakeCause::Timer ? "TIMER"
+                                            : "COLD",
       (int)warm_panel, (unsigned long)(t_power - t_begin),
       (unsigned long)(t_panel - t_begin), (unsigned long)(t_audio - t_begin),
-      (unsigned long)(t_paint - t_begin),
-      (unsigned long)platform::hal_flush_count());
+      (unsigned long)(t_paint - t_begin), (unsigned long)platform::hal_flush_count());
 
   // Background fetch keeps paging non-blocking; prefill on USB only - warming
   // days nobody asked for drains the battery and blocks deep sleep.
@@ -286,7 +271,7 @@ void tick() {
     if (it == input::Intent::PowerOff) {
       record_stop();
       power_shutdown("OFF");
-      return; // on battery we never get here; on USB just stop this tick
+      return;  // on battery we never get here; on USB just stop this tick
     }
     // Reading a transcript, either button dismisses it instead of navigating.
     // PowerOff is still deliberate enough to win (handled above).
@@ -310,12 +295,9 @@ void tick() {
     }
     // The overlay owns the screen until its own state machine ends it; calendar
     // navigation would only queue a repaint of the same note card.
-    if (record_ui_state() != ui::NoteStage::None)
-      continue;
-    if (millis() < g_ignore_intents_until_ms)
-      continue;
-    if (nav_apply(g_nav, it, view_make_bounds(g_nav)))
-      changed = true;
+    if (record_ui_state() != ui::NoteStage::None) continue;
+    if (millis() < g_ignore_intents_until_ms) continue;
+    if (nav_apply(g_nav, it, view_make_bounds(g_nav))) changed = true;
   }
   if (changed) {
     power_note_activity();
@@ -335,43 +317,38 @@ void tick() {
 
   // Keyed on traffic, not connection: a phone that silently went away would
   // otherwise hold the board awake until the cell was flat.
-  if (millis() - platform::ble_last_activity_ms() < 3000u)
-    power_note_activity();
+  if (millis() - platform::ble_last_activity_ms() < 3000u) power_note_activity();
 
   const bool note_active = record_ui_state() != ui::NoteStage::None;
 
   if (g_nav.axis == Axis::Pairing && !note_active) {
     // Hold the idle timer open on the pairing axis.
     power_note_activity();
-    if (view_pairing_poll(g_nav))
-      panel_mark_dirty();
+    if (view_pairing_poll(g_nav)) panel_mark_dirty();
   }
 
   // An arriving fetch is not a user interaction, so this must not re-arm the
   // activity window; deliberately not gated on `changed`. It also must not
   // repaint over a note card that is deliberately static on e-paper.
-  if (!note_active)
-    view_poll_arrival(g_nav);
+  if (!note_active) view_poll_arrival(g_nav);
 
   // A sync can shrink the window; don't leave the axis on EVT.
-  if (!note_active && nav_settle(g_nav, view_make_bounds(g_nav)))
-    panel_mark_dirty();
+  if (!note_active && nav_settle(g_nav, view_make_bounds(g_nav))) panel_mark_dirty();
 
   // The one place the interactive path touches LVGL; last, so a burst of
   // presses collapses into one refresh at the day the user actually reached.
   view_paint_if_dirty(g_nav);
 
-  record_tick(); // finalises the note at 10s while B is still held
+  record_tick();  // finalises the note at 10s while B is still held
   power_battery_tick();
   platform::led_tick();
   ledger_tick();
 
-  if (power_should_sleep(g_nav))
-    power_go_to_sleep(g_nav);
+  if (power_should_sleep(g_nav)) power_go_to_sleep(g_nav);
 
   // Still inside the window, but idle: light-sleep the gap. Last in the tick,
   // so it only ever happens once every other piece of work has had its turn.
   power_idle_light_sleep(g_nav);
 }
 
-} // namespace app
+}  // namespace app

@@ -32,8 +32,7 @@ bool type_is(const uint8_t *msg, size_t len, uint8_t type) {
 
 /* -------------------------------------------------------------- NoteUp: TX */
 
-size_t note_wire_encode_manifest(uint8_t *buf, size_t cap,
-                                 const NoteManifestInfo &m) {
+size_t note_wire_encode_manifest(uint8_t *buf, size_t cap, const NoteManifestInfo &m) {
   if (buf == nullptr || cap < kNoteManifestBytes) return 0;
   buf[0] = kNoteUpManifest;
   buf[1] = kNoteWireVersion;
@@ -46,9 +45,8 @@ size_t note_wire_encode_manifest(uint8_t *buf, size_t cap,
   return kNoteManifestBytes;
 }
 
-size_t note_wire_encode_chunk(uint8_t *buf, size_t cap, uint32_t note_id,
-                              uint32_t offset, const uint8_t *data,
-                              size_t data_len) {
+size_t note_wire_encode_chunk(uint8_t *buf, size_t cap, uint32_t note_id, uint32_t offset,
+                              const uint8_t *data, size_t data_len) {
   if (buf == nullptr || data_len > kNoteChunkMaxData) return 0;
   const size_t total = kNoteChunkHeaderBytes + data_len;
   if (cap < total || (data_len > 0 && data == nullptr)) return 0;
@@ -63,10 +61,9 @@ size_t note_wire_encode_chunk(uint8_t *buf, size_t cap, uint32_t note_id,
 
 /* ------------------------------------------------------------ NoteDown: RX */
 
-bool note_wire_decode_get_chunk(const uint8_t *msg, size_t len,
-                                NoteGetChunk *out) {
-  if (msg == nullptr || out == nullptr ||
-      !type_is(msg, len, kNoteDownGetChunk) || len < kNoteGetChunkBytes) {
+bool note_wire_decode_get_chunk(const uint8_t *msg, size_t len, NoteGetChunk *out) {
+  if (msg == nullptr || out == nullptr || !type_is(msg, len, kNoteDownGetChunk) ||
+      len < kNoteGetChunkBytes) {
     return false;
   }
 
@@ -95,10 +92,9 @@ bool note_wire_decode_ack(const uint8_t *msg, size_t len, NoteAck *out) {
   return true;
 }
 
-bool note_wire_decode_transcript(const uint8_t *msg, size_t len,
-                                 NoteTranscript *out) {
-  if (msg == nullptr || out == nullptr ||
-      !type_is(msg, len, kNoteDownTranscript) || len < kNoteTranscriptHeaderBytes) {
+bool note_wire_decode_transcript(const uint8_t *msg, size_t len, NoteTranscript *out) {
+  if (msg == nullptr || out == nullptr || !type_is(msg, len, kNoteDownTranscript) ||
+      len < kNoteTranscriptHeaderBytes) {
     return false;
   }
 
@@ -106,8 +102,7 @@ bool note_wire_decode_transcript(const uint8_t *msg, size_t len,
   const uint8_t text_len = msg[3];
   const uint32_t note_id = rd32(msg + 4);
   if (status > (uint8_t)NoteTranscriptStatus::AsrError ||
-      text_len > kNoteTranscriptMaxText ||
-      len < kNoteTranscriptHeaderBytes + text_len) {
+      text_len > kNoteTranscriptMaxText || len < kNoteTranscriptHeaderBytes + text_len) {
     return false;
   }
 

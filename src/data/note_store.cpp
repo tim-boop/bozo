@@ -20,18 +20,16 @@ constexpr uint8_t kHeaderBytes = 36;
 constexpr uint8_t kFormatVersion = 1;
 constexpr uint8_t kCodecImaAdpcm = 1;
 
-const int8_t kIndexTable[16] = {-1, -1, -1, -1, 2, 4, 6, 8,
-                                -1, -1, -1, -1, 2, 4, 6, 8};
+const int8_t kIndexTable[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 const int16_t kStepTable[89] = {
-    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,
-    19,    21,    23,    25,    28,    31,    34,    37,    41,    45,
-    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-    130,   143,   157,   173,   190,   209,   230,   253,   279,   307,
-    337,   371,   408,   449,   494,   544,   598,   658,   724,   796,
-    876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,
-    5894,  6484,  7132,  7845,  8630,  9493,  10442, 11487, 12635, 13899,
-    15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,
+    23,    25,    28,    31,    34,    37,    41,    45,    50,    55,    60,    66,
+    73,    80,    88,    97,    107,   118,   130,   143,   157,   173,   190,   209,
+    230,   253,   279,   307,   337,   371,   408,   449,   494,   544,   598,   658,
+    724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
+    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,
+    7132,  7845,  8630,  9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
+    22385, 24623, 27086, 29794, 32767};
 
 FILE *g_file = nullptr;
 uint32_t g_note_id = 0;
@@ -74,8 +72,7 @@ void put_u32(uint8_t *p, uint32_t v) {
 uint32_t next_note_id() {
   char path[48];
   for (uint32_t id = 1; id < 1000000u; ++id) {
-    snprintf(path, sizeof(path), "%s/note_%06lu.adp", kNotesDir,
-             (unsigned long)id);
+    snprintf(path, sizeof(path), "%s/note_%06lu.adp", kNotesDir, (unsigned long)id);
     struct stat st;
     if (stat(path, &st) != 0) return id;
   }
@@ -83,8 +80,7 @@ uint32_t next_note_id() {
 }
 
 bool note_path(char *path, size_t cap, uint32_t id) {
-  const int n = snprintf(path, cap, "%s/note_%06lu.adp", kNotesDir,
-                         (unsigned long)id);
+  const int n = snprintf(path, cap, "%s/note_%06lu.adp", kNotesDir, (unsigned long)id);
   return n > 0 && (size_t)n < cap;
 }
 
@@ -233,8 +229,8 @@ bool note_store_begin_capture() {
 
   reset_encoder();
   g_note_id = next_note_id();
-  Serial.printf("[notes] capture %lu started (max %lums)\n",
-                (unsigned long)g_note_id, (unsigned long)kNoteMaxMs);
+  Serial.printf("[notes] capture %lu started (max %lums)\n", (unsigned long)g_note_id,
+                (unsigned long)kNoteMaxMs);
   return true;
 }
 
@@ -285,8 +281,7 @@ bool note_store_finish_capture(uint32_t epoch) {
   put_u16(&header[10], 0);
   put_u32(&header[12], g_sample_count);
   put_u32(&header[16], g_payload_len);
-  put_u32(&header[20], (uint32_t)((uint64_t)g_sample_count * 1000u /
-                                 kNoteSampleRate));
+  put_u32(&header[20], (uint32_t)((uint64_t)g_sample_count * 1000u / kNoteSampleRate));
   put_u32(&header[24], epoch);
   put_u32(&header[28], g_crc ^ 0xFFFFFFFFu);
   put_u16(&header[32], 0);  // initial predictor
@@ -299,8 +294,7 @@ bool note_store_finish_capture(uint32_t epoch) {
   close_file();
 
   char path[48];
-  snprintf(path, sizeof(path), "%s/note_%06lu.adp", kNotesDir,
-           (unsigned long)g_note_id);
+  snprintf(path, sizeof(path), "%s/note_%06lu.adp", kNotesDir, (unsigned long)g_note_id);
 
   if (!ok || g_payload_len == 0) {
     remove(kTempPath);
@@ -313,8 +307,7 @@ bool note_store_finish_capture(uint32_t epoch) {
   }
 
   g_last.id = g_note_id;
-  g_last.duration_ms = (uint32_t)((uint64_t)g_sample_count * 1000u /
-                                  kNoteSampleRate);
+  g_last.duration_ms = (uint32_t)((uint64_t)g_sample_count * 1000u / kNoteSampleRate);
   g_last.payload_len = g_payload_len;
   g_last.total_bytes = kHeaderBytes + g_payload_len;
   g_last.epoch = epoch;
@@ -322,8 +315,7 @@ bool note_store_finish_capture(uint32_t epoch) {
   g_saved_serial++;
 
   Serial.printf("[notes] saved %s (~%lums, ~%lub)\n", path,
-                (unsigned long)g_last.duration_ms,
-                (unsigned long)g_last.total_bytes);
+                (unsigned long)g_last.duration_ms, (unsigned long)g_last.total_bytes);
   return true;
 }
 

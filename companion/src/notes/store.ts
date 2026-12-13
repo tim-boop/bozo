@@ -5,8 +5,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { reconcileActivity, recordNoteActivity } from './activity-store.ts';
 import { peaksFromWav } from './waveform.ts';
-import type { VoiceNote } from './types.ts';
+import type { TodoistAudioDelivery, TodoistDelivery, VoiceNote } from './types.ts';
 
 const KEY = 'bozo.notes.v1';
 const DIR = 'notes';
@@ -28,10 +29,60 @@ async function readRaw(): Promise<VoiceNote[]> {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isVoiceNote) : [];
+    return Array.isArray(parsed) ? parsed.filter(isVoiceNote).map(sanitiseDelivery) : [];
   } catch {
     return [];
   }
+}
+
+/* A bad delivery record costs the badge, never the note. */
+function sanitiseDelivery(note: VoiceNote): VoiceNote {
+  if (note.todoist && !isTodoistDelivery(note.todoist)) {
+    delete note.todoist;
+  } else if (note.todoist?.audio && !isTodoistAudio(note.todoist.audio)) {
+    delete note.todoist.audio;
+  }
+  return note;
+}
+
+function isTodoistDelivery(value: unknown): value is TodoistDelivery {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<TodoistDelivery>;
+  return (
+    (v.status === 'pending' ||
+      v.status === 'sending' ||
+      v.status === 'sent' ||
+      v.status === 'failed') &&
+    (v.taskId === undefined || typeof v.taskId === 'string') &&
+    (v.sentAt === undefined || typeof v.sentAt === 'number') &&
+    (v.error === undefined || typeof v.error === 'string') &&
+    (v.attemptedAt === undefined || typeof v.attemptedAt === 'number') &&
+    (v.taskTranscript === undefined || typeof v.taskTranscript === 'string') &&
+    (v.taskDescription === undefined || typeof v.taskDescription === 'string') &&
+    (v.taskSync === undefined || v.taskSync === 'pending' || v.taskSync === 'failed') &&
+    (v.attempts === undefined || typeof v.attempts === 'number') &&
+    (v.retryAt === undefined || typeof v.retryAt === 'number') &&
+    (v.audio === undefined || (typeof v.audio === 'object' && v.audio !== null))
+  );
+}
+
+function isTodoistAudio(value: unknown): value is TodoistAudioDelivery {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<TodoistAudioDelivery>;
+  return (
+    (v.status === 'pending' ||
+      v.status === 'uploading' ||
+      v.status === 'attached' ||
+      v.status === 'failed') &&
+    (v.fileUrl === undefined || typeof v.fileUrl === 'string') &&
+    (v.fileName === undefined || typeof v.fileName === 'string') &&
+    (v.fileType === undefined || typeof v.fileType === 'string') &&
+    (v.commentId === undefined || typeof v.commentId === 'string') &&
+    (v.error === undefined || typeof v.error === 'string') &&
+    (v.attemptedAt === undefined || typeof v.attemptedAt === 'number') &&
+    (v.attempts === undefined || typeof v.attempts === 'number') &&
+    (v.retryAt === undefined || typeof v.retryAt === 'number')
+  );
 }
 
 async function writeRaw(notes: VoiceNote[]): Promise<void> {
@@ -63,6 +114,7 @@ function mutate<T>(fn: (notes: VoiceNote[]) => T | Promise<T>): Promise<T> {
 export async function loadNotes(): Promise<VoiceNote[]> {
   await backfillPeaks();
   const notes = await readRaw();
+  await reconcileActivity(notes);
   return notes.sort((a, b) => b.createdAtEpoch - a.createdAtEpoch);
 }
 
@@ -96,16 +148,15 @@ async function peaksFor(note: VoiceNote): Promise<number[] | null> {
 export async function saveNote(note: VoiceNote): Promise<void> {
   await mutate((notes) => {
     const i = notes.findIndex((n) => n.id === note.id);
-    if (i >= 0) notes[i] = note;
+    /* A retried pull of the same note must not erase its delivery state. */
+    if (i >= 0) notes[i] = { ...note, todoist: notes[i].todoist };
     else notes.push(note);
     notes.sort((a, b) => b.createdAtEpoch - a.createdAtEpoch);
   });
+  await recordNoteActivity(note);
 }
 
-export async function updateNote(
-  id: string,
-  patch: Partial<VoiceNote>,
-): Promise<VoiceNote | null> {
+export async function updateNote(id: string, patch: Partial<VoiceNote>): Promise<VoiceNote | null> {
   return mutate((notes) => {
     const i = notes.findIndex((n) => n.id === id);
     if (i < 0) return null;

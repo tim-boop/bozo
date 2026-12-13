@@ -52,6 +52,8 @@ export interface Settings {
   phoneName: string | null;
   slots: SlotConfig[];
   accentId: string;
+  /** Paper (light) or Ink (dark). Persisted so the chosen finish survives launch. */
+  theme: 'light' | 'dark';
   /** Which local ASR model transcribes a pulled note. See notes/asr/registry.ts. */
   asrModelId: string;
   /** Sync on foreground transition. */
@@ -75,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { name: 'Slot 2', calendarIds: [], enabled: false },
   ],
   accentId: 'mustard',
+  theme: 'dark',
   asrModelId: 'stub',
   autoSync: true,
   backgroundSync: true,
@@ -119,10 +122,10 @@ function normalise(raw: Partial<Settings>): Settings {
     phoneName: typeof raw.phoneName === 'string' ? raw.phoneName : null,
     slots,
     accentId: typeof raw.accentId === 'string' ? raw.accentId : DEFAULT_SETTINGS.accentId,
+    theme: raw.theme === 'light' ? 'light' : 'dark',
     /* Unknown ids are kept here and fall back to stub in the registry, so a
      * removed model cannot strand an old settings document. */
-    asrModelId:
-      typeof raw.asrModelId === 'string' ? raw.asrModelId : DEFAULT_SETTINGS.asrModelId,
+    asrModelId: typeof raw.asrModelId === 'string' ? raw.asrModelId : DEFAULT_SETTINGS.asrModelId,
     // Not `raw.x ?? true`: a document written while these were switches can hold
     // an explicit false, and there is no longer a switch to undo it with.
     autoSync: true,

@@ -54,8 +54,7 @@ void build_footer(lv_obj_t *parent, const char *text) {
 }
 
 void build_body(lv_obj_t *parent, const char *text, bool wrap) {
-  if (text == nullptr)
-    return;
+  if (text == nullptr) return;
   lv_obj_t *body = label(parent, text, NOTE_BODY_FONT, lv_color_black());
   lv_obj_set_width(body, NOTE_BODY_W);
   if (wrap) {
@@ -80,36 +79,35 @@ void build_note_card(lv_obj_t *parent, const ViewModel &vm) {
   lv_obj_set_style_pad_row(card, NOTE_GAP, 0);
 
   switch (vm.note_stage) {
-  case NoteStage::Recording: {
-    build_header(card, "LISTENING", true);
-    build_waveform(card);
-    char footer[24];
-    snprintf(footer, sizeof(footer), "HOLD / %uS MAX",
-             (unsigned)vm.note_seconds_max);
-    build_footer(card, footer);
-    break;
-  }
-  case NoteStage::Transcribing:
-    build_header(card, "SENDING NOTE...", false);
-    build_body(card, vm.note_body, false);
-    build_footer(card, "WAITING FOR PHONE");
-    break;
-  case NoteStage::Transcript:
-    build_header(card, "CAPTURED NOTE", false);
-    build_body(card, vm.note_body, true);
-    build_badge(card, "SAVED");
-    break;
-  case NoteStage::SavedOffline:
-    build_header(card, "SAVED OFFLINE", false);
-    build_footer(card, "QUEUED FOR SYNC");
-    break;
-  case NoteStage::Error:
-    build_header(card, "NOTE SAVED", false);
-    build_body(card, vm.note_body, false);
-    build_badge(card, "SAVED");
-    break;
-  case NoteStage::None:
-    break;
+    case NoteStage::Recording: {
+      build_header(card, "LISTENING", true);
+      build_waveform(card);
+      char footer[24];
+      snprintf(footer, sizeof(footer), "HOLD / %uS MAX", (unsigned)vm.note_seconds_max);
+      build_footer(card, footer);
+      break;
+    }
+    case NoteStage::Transcribing:
+      build_header(card, "SENDING NOTE...", false);
+      build_body(card, vm.note_body, false);
+      build_footer(card, "WAITING FOR PHONE");
+      break;
+    case NoteStage::Transcript:
+      build_header(card, "CAPTURED NOTE", false);
+      build_body(card, vm.note_body, true);
+      build_badge(card, "SAVED");
+      break;
+    case NoteStage::SavedOffline:
+      build_header(card, "SAVED OFFLINE", false);
+      build_footer(card, "QUEUED FOR SYNC");
+      break;
+    case NoteStage::Error:
+      build_header(card, "NOTE SAVED", false);
+      build_body(card, vm.note_body, false);
+      build_badge(card, "SAVED");
+      break;
+    case NoteStage::None:
+      break;
   }
 }
 

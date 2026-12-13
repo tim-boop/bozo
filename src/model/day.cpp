@@ -46,8 +46,8 @@ void scroll_bounds(const EventList &day, int current, int *lo, int *hi) {
   }
   const int base = auto_start(day, current);
   const int max_start = (int)day.count - (int)MAX_VISIBLE;
-  *lo = -base;              // scroll up to the very first event
-  *hi = max_start - base;   // scroll down to the very last window
+  *lo = -base;             // scroll up to the very first event
+  *hi = max_start - base;  // scroll down to the very last window
 }
 
 Window window_for(const EventList &day, int current, int scroll) {

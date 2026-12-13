@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="bozo — pocketable e-paper calendar" src="docs/readme/hero.svg" width="100%">
+<img alt="bozo — pocketable e-paper calendar" src="docs/readme/hero.png" width="100%">
 
 <br><br>
 
@@ -11,11 +11,17 @@
 
 <br><br>
 
-<a href="docs/readme/screen-today-dark.png"><img src="docs/readme/screen-today-dark.png" width="19%" alt="Today screen — dark theme"></a>
-<a href="docs/readme/screen-today-light.png"><img src="docs/readme/screen-today-light.png" width="19%" alt="Today screen — light theme"></a>
-<a href="docs/readme/screen-notes.png"><img src="docs/readme/screen-notes.png" width="19%" alt="Notes screen — local voice notes"></a>
-<a href="docs/readme/screen-slots.png"><img src="docs/readme/screen-slots.png" width="19%" alt="Slots screen — two calendars"></a>
-<a href="docs/readme/screen-settings.png"><img src="docs/readme/screen-settings.png" width="19%" alt="Settings screen — accounts, display, transcription and appearance"></a>
+<a href="docs/readme/screen-today-dark.png"><img src="docs/readme/screen-today-dark.png" width="24%" alt="Today screen — dark theme, mustard accent"></a>
+<a href="docs/readme/screen-notes-dark.png"><img src="docs/readme/screen-notes-dark.png" width="24%" alt="Notes screen — dark theme, mustard accent"></a>
+<a href="docs/readme/screen-slots-dark.png"><img src="docs/readme/screen-slots-dark.png" width="24%" alt="Slots screen — dark theme, mustard accent"></a>
+<a href="docs/readme/screen-settings-dark.png"><img src="docs/readme/screen-settings-dark.png" width="24%" alt="Settings screen — dark theme, mustard accent"></a>
+
+<br>
+
+<a href="docs/readme/screen-today-light.png"><img src="docs/readme/screen-today-light.png" width="24%" alt="Today screen — light theme, rust accent"></a>
+<a href="docs/readme/screen-notes-light.png"><img src="docs/readme/screen-notes-light.png" width="24%" alt="Notes screen — light theme, rust accent"></a>
+<a href="docs/readme/screen-slots-light.png"><img src="docs/readme/screen-slots-light.png" width="24%" alt="Slots screen — light theme, rust accent"></a>
+<a href="docs/readme/screen-settings-light.png"><img src="docs/readme/screen-settings-light.png" width="24%" alt="Settings screen — light theme, rust accent"></a>
 
 <br><br>
 
@@ -150,6 +156,14 @@ I have done my best to keep setup as simple as possible, but there are still a n
    - Open the **NOTES** tab and tap **SET UP** (or go to **Settings → Transcription**).
    - Download **Whisper Tiny (Q5)** (~32 MB) for the fastest real transcription, or **Whisper Base (Q5)** (~60 MB) if you want more accuracy. The model runs on the phone; no audio is uploaded.
    - Hold the **bottom button** (`PWR`) on the board for ~0.5s to record. Release to stop, or let the 10-second limit stop it.
+
+## Flash from the browser
+
+Tag a release and the firmware is installable from a web page — no toolchain.
+Open <https://tim-boop.github.io/bozo/> in desktop Chrome or Edge, pick a version
+and connect the board over USB. It needs Web Serial, so Firefox and phones are
+out, and it only works on the bozo board. The page, its build and the release
+pipeline are in `webflasher/`.
 
 ## Using the Buttons
 

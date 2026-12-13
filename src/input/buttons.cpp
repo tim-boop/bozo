@@ -13,8 +13,8 @@ namespace {
  * BOOT button, a safe general-purpose input. Button B is the PWR button.
  * NOTE: PWR (GPIO2) may have board-level behaviour - verify on hardware; if it
  * misbehaves, remap here only. Both are active-low with internal pull-ups. */
-constexpr uint8_t kPinA = (uint8_t)BOOT_BUTTON_PIN; // tap=Prev, hold=CycleAxis
-constexpr uint8_t kPinB = (uint8_t)PWR_BUTTON_PIN;  // tap=Next, hold=Record
+constexpr uint8_t kPinA = (uint8_t)BOOT_BUTTON_PIN;  // tap=Prev, hold=CycleAxis
+constexpr uint8_t kPinB = (uint8_t)PWR_BUTTON_PIN;   // tap=Next, hold=Record
 
 OneButton g_btn_a;
 OneButton g_btn_b;
@@ -29,13 +29,13 @@ bool g_chord_fired = false;
  * unlikely at human button speed. */
 constexpr int kQueueCap = 8;
 Intent g_queue[kQueueCap];
-int g_head = 0; // next pop
-int g_tail = 0; // next push
+int g_head = 0;  // next pop
+int g_tail = 0;  // next push
 int g_size = 0;
 
 void enqueue(Intent it) {
   if (g_size == kQueueCap) {
-    g_head = (g_head + 1) % kQueueCap; // drop oldest
+    g_head = (g_head + 1) % kQueueCap;  // drop oldest
     g_size--;
   }
   g_queue[g_tail] = it;
@@ -81,7 +81,7 @@ void poll_chord() {
   }
 }
 
-} // namespace
+}  // namespace
 
 void buttons_init() {
   g_btn_a.setup(kPinA, INPUT_PULLUP, true);
@@ -138,12 +138,11 @@ bool buttons_idle() {
 }
 
 bool buttons_next(Intent *out) {
-  if (g_size == 0)
-    return false;
+  if (g_size == 0) return false;
   *out = g_queue[g_head];
   g_head = (g_head + 1) % kQueueCap;
   g_size--;
   return true;
 }
 
-} // namespace input
+}  // namespace input

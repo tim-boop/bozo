@@ -48,16 +48,19 @@ test('opcodes extend the existing enum without renumbering', () => {
 test('manifest is exactly 24 bytes at the spec offsets', () => {
   const buf = encodeNoteManifest(manifest);
   assert.equal(buf.length, NOTE_MANIFEST_BYTES);
-  assert.deepEqual([...buf.subarray(0, 8)], [
-    NoteUpType.Manifest,
-    1,
-    3,
-    0, // pendingCount = 3
-    0x04,
-    0x03,
-    0x02,
-    0x01, // noteId = 0x01020304, little-endian
-  ]);
+  assert.deepEqual(
+    [...buf.subarray(0, 8)],
+    [
+      NoteUpType.Manifest,
+      1,
+      3,
+      0, // pendingCount = 3
+      0x04,
+      0x03,
+      0x02,
+      0x01, // noteId = 0x01020304, little-endian
+    ]
+  );
   const view = new DataView(buf.buffer);
   assert.equal(view.getUint32(8, true), 8036);
   assert.equal(view.getUint32(12, true), 3000);
@@ -154,27 +157,30 @@ test('chunk rejects short, mistyped, oversized and truncated messages', () => {
 test('GET_CHUNK is exactly 12 bytes and defaults maxLen to 1400', () => {
   const buf = encodeNoteGetChunk({ noteId: 9, offset: 1400 });
   assert.equal(buf.length, NOTE_GET_CHUNK_BYTES);
-  assert.deepEqual([...buf], [
-    NoteDownType.GetChunk,
-    1,
-    0x78,
-    0x05, // maxLen = 1400
-    9,
-    0,
-    0,
-    0,
-    0x78,
-    0x05,
-    0,
-    0, // offset = 1400
-  ]);
+  assert.deepEqual(
+    [...buf],
+    [
+      NoteDownType.GetChunk,
+      1,
+      0x78,
+      0x05, // maxLen = 1400
+      9,
+      0,
+      0,
+      0,
+      0x78,
+      0x05,
+      0,
+      0, // offset = 1400
+    ]
+  );
 });
 
 test('GET_CHUNK rejects impossible lengths', () => {
   assert.throws(() => encodeNoteGetChunk({ noteId: 1, offset: 0, maxLen: 0 }), /maxLen/);
   assert.throws(
     () => encodeNoteGetChunk({ noteId: 1, offset: 0, maxLen: NOTE_CHUNK_MAX_DATA + 1 }),
-    /maxLen/,
+    /maxLen/
   );
   assert.throws(() => encodeNoteGetChunk({ noteId: 0, offset: 0 }), /noteId/);
   assert.throws(() => encodeNoteGetChunk({ noteId: 1, offset: 80_037 }), /offset/);
@@ -183,20 +189,10 @@ test('GET_CHUNK rejects impossible lengths', () => {
 test('ACK is exactly 12 bytes with a zeroed reserved field', () => {
   const buf = encodeNoteAck({ noteId: 0x0a0b0c0d, payloadCrc: 0x11223344 });
   assert.equal(buf.length, NOTE_ACK_BYTES);
-  assert.deepEqual([...buf], [
-    NoteDownType.Ack,
-    1,
-    0,
-    0,
-    0x0d,
-    0x0c,
-    0x0b,
-    0x0a,
-    0x44,
-    0x33,
-    0x22,
-    0x11,
-  ]);
+  assert.deepEqual(
+    [...buf],
+    [NoteDownType.Ack, 1, 0, 0, 0x0d, 0x0c, 0x0b, 0x0a, 0x44, 0x33, 0x22, 0x11]
+  );
 });
 
 test('ACK rejects a zero note id', () => {
@@ -310,7 +306,7 @@ test('transcript encoder rejects out-of-range status and zero note id', () => {
         status: 3 as NoteTranscriptStatus,
         text: 'x',
       }),
-    /status/,
+    /status/
   );
   assert.throws(
     () =>
@@ -319,7 +315,7 @@ test('transcript encoder rejects out-of-range status and zero note id', () => {
         status: NoteTranscriptStatus.Ok,
         text: 'x',
       }),
-    /noteId/,
+    /noteId/
   );
 });
 

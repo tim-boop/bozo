@@ -1,9 +1,8 @@
 #include "platform/hal.h"
 
-#include <stdio.h>    // snprintf
-
 #include <Arduino.h>  // millis(), delay()
 #include <driver/gpio.h>
+#include <stdio.h>  // snprintf
 
 #include "lvgl.h"
 #include "platform/epaper_config.h"
@@ -26,8 +25,7 @@ static volatile uint32_t s_flushes = 0;
  * thresholded to pure black or white as it's pushed out. Full-panel refresh
  * every flush - fine for the device's user-driven, one-render-per-action
  * cadence (partial refresh is a future optimisation). */
-static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
-                          uint8_t *color_p) {
+static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *color_p) {
   uint16_t *buffer = (uint16_t *)color_p;
   EPD_Clear();
   for (int y = area->y1; y <= area->y2; y++) {
@@ -45,9 +43,8 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
   if ((bool)Serial) {
     // One write, so this cannot split a [ledger] line printed by the loop task.
     char line[64];
-    const int n = snprintf(
-        line, sizeof(line), "[panel] flush %lu done at %lums\n",
-        (unsigned long)s_flushes, (unsigned long)millis());
+    const int n = snprintf(line, sizeof(line), "[panel] flush %lu done at %lums\n",
+                           (unsigned long)s_flushes, (unsigned long)millis());
     if (n > 0)
       Serial.write((const uint8_t *)line,
                    (size_t)(n < (int)sizeof(line) ? n : (int)sizeof(line)));
@@ -117,7 +114,7 @@ void hal_panel_sleep() {
   // nothing sourcing current into a rail that may be about to disappear. The SPI
   // pins belong to the peripheral until this point, and setting a direction detaches
   // the output enable, which is all we need.
-  static const gpio_num_t kPanelPins[] = {EPD_CS_PIN,  EPD_DC_PIN,   EPD_SCK_PIN,
+  static const gpio_num_t kPanelPins[] = {EPD_CS_PIN,   EPD_DC_PIN,  EPD_SCK_PIN,
                                           EPD_MOSI_PIN, EPD_RST_PIN, EPD_BUSY_PIN};
   for (gpio_num_t pin : kPanelPins) {
     gpio_set_direction(pin, GPIO_MODE_INPUT);

@@ -1,7 +1,8 @@
 #pragma once
 
-#include "app/nav.h"
 #include <stdint.h>
+
+#include "app/nav.h"
 
 namespace app {
 
@@ -40,4 +41,4 @@ NavBounds view_make_bounds(const NavState &nav);
 // sync pairing state to BLE and report whether the screen needs a repaint
 bool view_pairing_poll(const NavState &nav);
 
-} // namespace app
+}  // namespace app

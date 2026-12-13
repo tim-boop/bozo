@@ -15,12 +15,12 @@ constexpr int HM(int h, int m) { return h * 60 + m; }
  * window, so the Events scroll axis has something to do. Roughly mirrors the
  * original hand-built mock so "today" looks familiar. */
 const Slot kWorkWeekday[] = {
-    {HM(9, 0), "Design Sync"},   {HM(9, 30), "Weekly Review for this week"},
+    {HM(9, 0), "Design Sync"},      {HM(9, 30), "Weekly Review for this week"},
     {HM(10, 30), "Coffee w/ Alex"}, {HM(11, 0), "1:1 w/ Manager"},
     {HM(13, 0), "Sprint Planning"}, {HM(14, 30), "Vendor Call"},
-    {HM(16, 0), "Code Review"},   {HM(17, 30), "Gym"},
-    {HM(18, 30), "Dentist"},      {HM(19, 30), "Dinner w/ Sam"},
-    {HM(20, 30), "Team Retro"},   {HM(21, 0), "Call Mom"},
+    {HM(16, 0), "Code Review"},     {HM(17, 30), "Gym"},
+    {HM(18, 30), "Dentist"},        {HM(19, 30), "Dinner w/ Sam"},
+    {HM(20, 30), "Team Retro"},     {HM(21, 0), "Call Mom"},
     {HM(21, 30), "Park Run"},
 };
 
@@ -30,9 +30,8 @@ const Slot kWorkWeekend[] = {
 };
 
 const Slot kPersonalWeekday[] = {
-    {HM(7, 30), "Morning run"}, {HM(12, 30), "Lunch w/ Jo"},
-    {HM(18, 0), "Groceries"},   {HM(19, 0), "Cook dinner"},
-    {HM(21, 0), "Read"},
+    {HM(7, 30), "Morning run"}, {HM(12, 30), "Lunch w/ Jo"}, {HM(18, 0), "Groceries"},
+    {HM(19, 0), "Cook dinner"}, {HM(21, 0), "Read"},
 };
 
 const Slot kPersonalWeekend[] = {
@@ -55,7 +54,7 @@ void copy_slots(const Slot *slots, size_t n, model::EventList &out) {
 
 bool MockSource::fetchDay(const model::Date &day, model::EventList &out) {
   out.clear();
-  const int wd = model::date_weekday(day);          // 0 = Sun .. 6 = Sat
+  const int wd = model::date_weekday(day);  // 0 = Sun .. 6 = Sat
   const bool weekend = (wd == 0 || wd == 6);
 
   if (profile_ == MockProfile::Work) {

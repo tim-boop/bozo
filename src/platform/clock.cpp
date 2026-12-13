@@ -2,8 +2,8 @@
 
 #include <limits.h>
 #include <stdio.h>
-#include <stdlib.h> // setenv
-#include <string.h> // strstr
+#include <stdlib.h>  // setenv
+#include <string.h>  // strstr
 #include <sys/time.h>
 #include <time.h>
 
@@ -28,8 +28,7 @@ Now build_time_now() {
   int year = 2026;
   sscanf(__DATE__, "%3s %d %d", mon, &day, &year);
   int month = 1;
-  if (const char *p = strstr(kMonths, mon))
-    month = (int)(p - kMonths) / 3 + 1;
+  if (const char *p = strstr(kMonths, mon)) month = (int)(p - kMonths) / 3 + 1;
   int hh = 0;
   int mm = 0;
   sscanf(__TIME__, "%d:%d", &hh, &mm);
@@ -40,7 +39,7 @@ Now build_time_now() {
   return n;
 }
 
-} // namespace
+}  // namespace
 
 uint32_t clock_epoch() {
   const time_t t = time(nullptr);
@@ -64,7 +63,7 @@ Now clock_now() {
 
 namespace {
 int g_tz_offset_min = INT_MIN;
-} // namespace
+}  // namespace
 
 int clock_tz_offset_min() { return g_tz_offset_min; }
 
@@ -73,8 +72,8 @@ void clock_apply_offset(int tz_offset_min) {
   const int mins = tz_offset_min;
   const int abs_mins = mins < 0 ? -mins : mins;
   char tz[24];
-  snprintf(tz, sizeof(tz), "UTC%c%02d:%02d", mins > 0 ? '-' : '+',
-           abs_mins / 60, abs_mins % 60);
+  snprintf(tz, sizeof(tz), "UTC%c%02d:%02d", mins > 0 ? '-' : '+', abs_mins / 60,
+           abs_mins % 60);
   setenv("TZ", tz, 1);
   tzset();
   g_tz_offset_min = mins;
@@ -83,8 +82,7 @@ void clock_apply_offset(int tz_offset_min) {
 void clock_adopt_epoch(uint32_t epoch_utc) {
   // Ignore a zero or 1970-ish epoch: stepping the clock backwards would make
   // every elapsed-time comparison in the firmware read as negative.
-  if (epoch_utc <= (uint32_t)kSyncedAfter)
-    return;
+  if (epoch_utc <= (uint32_t)kSyncedAfter) return;
   struct timeval tv;
   tv.tv_sec = (time_t)epoch_utc;
   tv.tv_usec = 0;
@@ -96,4 +94,4 @@ void clock_set_from_phone(uint32_t epoch_utc, int tz_offset_min) {
   clock_adopt_epoch(epoch_utc);
 }
 
-} // namespace platform
+}  // namespace platform

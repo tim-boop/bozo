@@ -12,7 +12,7 @@ the phone — using your **own** Google Cloud OAuth client, since the app ships 
 See [docs/GOOGLE_ACCOUNTS.md](docs/GOOGLE_ACCOUNTS.md).
 
 ```
-docs/STYLE.md        the visual law — read before writing UI
+../DESIGN.md         the visual law — read before writing UI
 docs/COMPONENTS.md   what's installed, what to use for the gaps, the gotchas
 docs/MCP.md          the shadcn + Expo MCP servers
 docs/BUILD.md        getting it on a device, and the traps
@@ -32,14 +32,18 @@ one that never finishes.
 
 ## The design in five lines
 
-- **Two grounds only** — pure white or near-black. Cards share the page's ground
-  and are defined by a hairline border, never a fill. No grey layer cake.
-- **One pop colour** — mustard by default, swappable at runtime, restricted to a
-  whitelist of five jobs. `--primary` is ink, not the pop.
-- **JetBrains Mono everywhere**, three weights, five type sizes.
-- **2px radius, no shadows.** 37 shadow utilities were stripped from the registry
-  components on install.
-- The reasoning for each is in [docs/STYLE.md](docs/STYLE.md).
+- **Paper and Ink** — warm white or true black, both with the same structure.
+- **One signal colour** — mustard by default, five presets, swappable at runtime
+  and remembered on the phone.
+- **Three families, three jobs** — Instrument Sans for the page, Fraunces for the
+  Notes stats and transcript, JetBrains Mono for the header and the data.
+- **One header family.** The same hatched mono, with the **bozo** wordmark at
+  72dp on Today and the page name in proper case at 34px elsewhere.
+- **Today is the only date.** It is the subhead under the logo, not above it.
+- **Sentence case below the masthead.** Statuses are phrases with a dot, not
+  badges.
+- **18px cards, 8px controls, hairlines.** The reasoning is in
+  [../DESIGN.md](../DESIGN.md).
 
 ## Layout
 
@@ -55,9 +59,11 @@ app/                  four tabs, on real data
     transcription.tsx   which on-device model transcribes notes
     appearance.tsx      light / dark + the pop picker, live
 components/ui/        27 components from the reusables registry — you own these
-components/screen.tsx page chrome: Screen / Section / SectionLabel
+components/screen.tsx the masthead: bozo wordmark + date subhead on Today, hatched page titles elsewhere
+components/hatched-heading.tsx  the hatched mono page header, 34px
 components/settings-row.tsx  one settings area as one tappable line
-components/note-waveform.tsx  a note's bars and playhead, drawn from its peaks
+components/note-sheet.tsx  the note player: transcript, drawn waveform, transport
+components/note-sparkline.tsx  the note's waveform as one drawn line
 components/panel-glyph.tsx  the board at life size — millimetres for the case,
                       panel pixels for the screen
 lib/accent.tsx        the pop presets + the runtime vars() swap

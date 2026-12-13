@@ -19,4 +19,4 @@ void panel_boot_warm() {
   EPD_Init_Partial();
 }
 
-} // namespace platform
+}  // namespace platform

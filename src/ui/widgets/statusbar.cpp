@@ -37,14 +37,20 @@ void draw_nib(lv_event_t *e, bool point_right) {
 
   if (point_right) {
     // base on the body's right edge column; apex ARROW_W to the right
-    dsc.p[0].x = r.x2;  dsc.p[0].y = r.y1;
-    dsc.p[1].x = r.x2;  dsc.p[1].y = r.y2;
-    dsc.p[2].x = r.x2 + STATUSBAR_ARROW_W - kApexInset;  dsc.p[2].y = mid_y;
+    dsc.p[0].x = r.x2;
+    dsc.p[0].y = r.y1;
+    dsc.p[1].x = r.x2;
+    dsc.p[1].y = r.y2;
+    dsc.p[2].x = r.x2 + STATUSBAR_ARROW_W - kApexInset;
+    dsc.p[2].y = mid_y;
   } else {
     // base on the body's left edge column; apex ARROW_W to the left
-    dsc.p[0].x = r.x1;  dsc.p[0].y = r.y1;
-    dsc.p[1].x = r.x1;  dsc.p[1].y = r.y2;
-    dsc.p[2].x = r.x1 - STATUSBAR_ARROW_W + kApexInset;  dsc.p[2].y = mid_y;
+    dsc.p[0].x = r.x1;
+    dsc.p[0].y = r.y1;
+    dsc.p[1].x = r.x1;
+    dsc.p[1].y = r.y2;
+    dsc.p[2].x = r.x1 - STATUSBAR_ARROW_W + kApexInset;
+    dsc.p[2].y = mid_y;
   }
   lv_draw_triangle(lv_event_get_layer(e), &dsc);
 }
@@ -129,10 +135,8 @@ void build_statusbar(lv_obj_t *parent, const char *mode, const char *source,
   }
 
   if (source != nullptr) {
-    lv_obj_t *source_flag =
-        build_flag(parent, source, /*nib_right=*/false, src_max_w);
-    lv_obj_align(source_flag, LV_ALIGN_BOTTOM_RIGHT, -BODY_PAD_HOR,
-                 -STATUSBAR_MARGIN_V);
+    lv_obj_t *source_flag = build_flag(parent, source, /*nib_right=*/false, src_max_w);
+    lv_obj_align(source_flag, LV_ALIGN_BOTTOM_RIGHT, -BODY_PAD_HOR, -STATUSBAR_MARGIN_V);
   }
 }
 

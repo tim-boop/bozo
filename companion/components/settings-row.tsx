@@ -5,25 +5,22 @@ import { ChevronRight } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
-/* One settings area as one tappable line: what it is on the left, what it is set
- * to on the right. Composed rather than installed - the registry has no list row,
- * and this is the one shape six screens were about to hand-draw.
- *
- * `fault` uses the pop, and only for a state the device cannot express itself
- * (STYLE.md §3): a revoked account, a missing model, a throttled link. It is not
- * an emphasis style. */
+/* One settings area as one tappable line. `fault` marks a state that needs a
+ * decision, never emphasis. */
 export function SettingsRow({
   title,
+  description,
   value,
+  icon,
   fault,
   divider,
   onPress,
 }: {
   title: string;
+  description?: string;
   value: string;
+  icon?: React.ReactNode;
   fault?: boolean;
-  /* True for every row but the first: the divider belongs to the row that follows
-   * it, so a card of rows needs no knowledge of how many it holds. */
   divider?: boolean;
   onPress: () => void;
 }) {
@@ -33,21 +30,29 @@ export function SettingsRow({
       accessibilityRole="button"
       accessibilityLabel={`${title}: ${value}`}
       className={cn(
-        'flex-row items-center gap-3 px-4 py-3',
+        'min-h-[54px] flex-row items-center gap-2.5 px-3 py-2',
         divider && 'border-t border-border'
       )}>
-      <View className="flex-1">
-        <Text className="font-mono-md text-sm text-foreground">{title}</Text>
+      {icon ? (
+        <View className="h-[29px] w-[29px] items-center justify-center rounded-md border border-border bg-secondary">
+          {icon}
+        </View>
+      ) : null}
+      <View className="min-w-0 flex-1">
+        <Text className="font-sans-md text-sm text-foreground">{title}</Text>
+        {description ? (
+          <Text className="mt-0.5 font-sans text-xs text-dim">{description}</Text>
+        ) : null}
       </View>
       <Text
         numberOfLines={1}
         className={cn(
-          'max-w-[60%] font-mono text-xs',
-          fault ? 'text-pop' : 'text-muted-foreground'
+          'max-w-[126px] font-sans text-xs',
+          fault ? 'text-destructive' : 'text-muted-foreground'
         )}>
         {value}
       </Text>
-      <Icon as={ChevronRight} size={15} className="text-muted-foreground" />
+      <Icon as={ChevronRight} size={13} className="text-dim" />
     </Pressable>
   );
 }

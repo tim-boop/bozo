@@ -14,15 +14,22 @@ include/version.h
 .vscode/
 .idea/
 .claude/settings.local.json
+.ruff_cache/
 
 # Local environment files
 .env
 .env.bak
 src/config/secrets.h
 
+# Personal identifiers for tools/pii_scan.py; the CI copy is a repo secret
+.pii-terms
+
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# Assembled webflasher site (tools/build_flasher_site.py)
+_site/
 
 # Python bytecode (helper scripts)
 __pycache__/

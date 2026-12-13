@@ -109,9 +109,8 @@ constexpr size_t kStatusHeadBytes = 10;
 constexpr size_t kStatusTailBytes = 15;
 constexpr size_t kStatusBytes = 16;
 
-size_t wire_encode_digest(uint8_t *buf, size_t cap, uint8_t slot,
-                          const model::Date &from, const uint32_t *sigs,
-                          uint8_t count);
+size_t wire_encode_digest(uint8_t *buf, size_t cap, uint8_t slot, const model::Date &from,
+                          const uint32_t *sigs, uint8_t count);
 
 size_t wire_encode_request(uint8_t *buf, size_t cap, uint8_t slot,
                            const model::Date &from, uint8_t day_count);

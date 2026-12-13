@@ -8,7 +8,6 @@
 #include <BLEServer.h>
 #include <BLEService.h>
 #include <BLEUtils.h>
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
@@ -194,7 +193,8 @@ class SecurityEvents : public BLESecurityCallbacks {
       return;
     }
     Serial.printf(
-        "[ble] authentication complete: encrypted=%u authenticated=%u bonded=%u key_size=%u\n",
+        "[ble] authentication complete: encrypted=%u authenticated=%u bonded=%u "
+        "key_size=%u\n",
         (unsigned)desc->sec_state.encrypted, (unsigned)desc->sec_state.authenticated,
         (unsigned)desc->sec_state.bonded, (unsigned)desc->sec_state.key_size);
     // Fires on every connect once encryption completes, whether this is a fresh
@@ -245,7 +245,7 @@ class ServerEvents : public BLEServerCallbacks {
     g_conn_handle = (desc != nullptr) ? desc->conn_handle : 0;
     g_connected = true;
     g_bonded = false;  // this connection hasn't finished its own handshake yet
-    g_mtu = 23;  // renegotiated per connection; onMtuChanged corrects it
+    g_mtu = 23;        // renegotiated per connection; onMtuChanged corrects it
     rx_reset();
     note_activity();
     Serial.printf("[ble] connected (%u peer%s)\n", (unsigned)s->getConnectedCount(),
@@ -275,8 +275,7 @@ class ServerEvents : public BLEServerCallbacks {
     (void)s;
     (void)desc;
     g_mtu = mtu;
-    Serial.printf("[ble] mtu=%u (payload %u)\n", (unsigned)mtu,
-                  (unsigned)payload_max());
+    Serial.printf("[ble] mtu=%u (payload %u)\n", (unsigned)mtu, (unsigned)payload_max());
   }
 };
 
@@ -284,11 +283,16 @@ ServerEvents g_server_events;
 
 BLECharacteristic *chan_char(BleChannel ch) {
   switch (ch) {
-    case BleChannel::Request: return g_request;
-    case BleChannel::Status: return g_status;
-    case BleChannel::Digest: return g_digest;
-    case BleChannel::NoteUp: return g_note_up;
-    default: return nullptr;  // Window / Config / NoteDown are inbound-only
+    case BleChannel::Request:
+      return g_request;
+    case BleChannel::Status:
+      return g_status;
+    case BleChannel::Digest:
+      return g_digest;
+    case BleChannel::NoteUp:
+      return g_note_up;
+    default:
+      return nullptr;  // Window / Config / NoteDown are inbound-only
   }
 }
 
@@ -325,19 +329,19 @@ bool ble_begin(const char *device_name, BleInboundFn on_message) {
    * do not: they carry day hashes, a battery percentage and a date range, and
    * requiring encryption on them would mean the board could not even say "I have
    * nothing" to an unbonded phone. */
-  BLECharacteristic *window = svc->createCharacteristic(
-      kWindowUuid, BLECharacteristic::PROPERTY_WRITE |
-                       BLECharacteristic::PROPERTY_WRITE_ENC);
+  BLECharacteristic *window =
+      svc->createCharacteristic(kWindowUuid, BLECharacteristic::PROPERTY_WRITE |
+                                                 BLECharacteristic::PROPERTY_WRITE_ENC);
   window->setCallbacks(&g_window_sink);
 
-  BLECharacteristic *config = svc->createCharacteristic(
-      kConfigUuid, BLECharacteristic::PROPERTY_WRITE |
-                       BLECharacteristic::PROPERTY_WRITE_ENC);
+  BLECharacteristic *config =
+      svc->createCharacteristic(kConfigUuid, BLECharacteristic::PROPERTY_WRITE |
+                                                 BLECharacteristic::PROPERTY_WRITE_ENC);
   config->setCallbacks(&g_config_sink);
 
-  BLECharacteristic *note_down = svc->createCharacteristic(
-      kNoteDownUuid, BLECharacteristic::PROPERTY_WRITE |
-                         BLECharacteristic::PROPERTY_WRITE_ENC);
+  BLECharacteristic *note_down =
+      svc->createCharacteristic(kNoteDownUuid, BLECharacteristic::PROPERTY_WRITE |
+                                                   BLECharacteristic::PROPERTY_WRITE_ENC);
   note_down->setCallbacks(&g_note_down_sink);
 
   g_request = svc->createCharacteristic(kRequestUuid, BLECharacteristic::PROPERTY_NOTIFY);

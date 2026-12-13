@@ -1,10 +1,12 @@
 #include "app/panel.h"
+
+#include <Arduino.h>
+#include <stdint.h>
+
 #include "app/power_ledger.h"
 #include "platform/hal.h"
 #include "platform/port_lvgl.h"
 #include "ui/screen.h"
-#include <Arduino.h>
-#include <stdint.h>
 
 namespace app {
 
@@ -21,8 +23,7 @@ bool g_view_dirty;
 
 // Lock + sample the flush mark INSIDE the lock. One place, one invariant.
 bool begin_write(int32_t lock_ms) {
-  if (!Lvgl_lock(lock_ms))
-    return false;
+  if (!Lvgl_lock(lock_ms)) return false;
   g_paint_flush_mark = platform::hal_flush_count();
   return true;
 }
@@ -33,19 +34,17 @@ void end_write() {
   ledger_note_paint();
 }
 
-} // namespace
+}  // namespace
 
 bool panel_render(const ui::ViewModel &vm, int32_t lock_ms) {
-  if (!begin_write(lock_ms))
-    return false;
+  if (!begin_write(lock_ms)) return false;
   ui::screen_render(vm);
   end_write();
   return true;
 }
 
 bool panel_render_pairing(const ui::PairingViewModel &vm, int32_t lock_ms) {
-  if (!begin_write(lock_ms))
-    return false;
+  if (!begin_write(lock_ms)) return false;
   ui::screen_render_pairing(vm);
   end_write();
   return true;
@@ -78,12 +77,10 @@ bool panel_idle() {
 // Block until the last paint has physically reached the glass. Call before
 // anything that stops the CPU (sleep, rail cut), or a half-drawn image is left.
 bool panel_wait_for_flush() {
-  if (!g_paint_pending)
-    return true;
+  if (!g_paint_pending) return true;
   const bool settled = platform::hal_wait_for_flush(g_paint_flush_mark, 4000);
-  if (!settled)
-    Serial.println("[ui] panel write did not settle in 4s - sleeping anyway");
+  if (!settled) Serial.println("[ui] panel write did not settle in 4s - sleeping anyway");
   g_paint_pending = false;
   return settled;
 }
-} // namespace app
+}  // namespace app

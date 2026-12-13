@@ -1,5 +1,5 @@
 /* Shared hatch geometry between panel-glyph.tsx and wordmark.tsx so their
- * 45-degree hatching stays visually matched (see docs/STYLE.md).
+ * 45-degree hatching stays visually matched (see ../../DESIGN.md).
  *
  * `GAP_MM` is the physical hatch spacing in millimetres.
  * `WEIGHT` is tuned explicitly rather than using `StyleSheet.hairlineWidth` so

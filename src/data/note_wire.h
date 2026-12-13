@@ -78,21 +78,17 @@ struct NoteTranscript {
  * field cannot be represented. They do not validate semantic ranges (note_id
  * existence, CRC correctness): the caller owns those facts. */
 
-size_t note_wire_encode_manifest(uint8_t *buf, size_t cap,
-                                 const NoteManifestInfo &m);
+size_t note_wire_encode_manifest(uint8_t *buf, size_t cap, const NoteManifestInfo &m);
 
-size_t note_wire_encode_chunk(uint8_t *buf, size_t cap, uint32_t note_id,
-                              uint32_t offset, const uint8_t *data,
-                              size_t data_len);
+size_t note_wire_encode_chunk(uint8_t *buf, size_t cap, uint32_t note_id, uint32_t offset,
+                              const uint8_t *data, size_t data_len);
 
 /* Decoders return false on any short, wrong-version, wrong-type or out-of-range
  * message, leaving `out` untouched. Rejecting is always safe here: the phone
  * retries, and a half-understood command must never touch flash. */
-bool note_wire_decode_get_chunk(const uint8_t *msg, size_t len,
-                                NoteGetChunk *out);
+bool note_wire_decode_get_chunk(const uint8_t *msg, size_t len, NoteGetChunk *out);
 bool note_wire_decode_ack(const uint8_t *msg, size_t len, NoteAck *out);
-bool note_wire_decode_transcript(const uint8_t *msg, size_t len,
-                                 NoteTranscript *out);
+bool note_wire_decode_transcript(const uint8_t *msg, size_t len, NoteTranscript *out);
 
 }  // namespace data
 

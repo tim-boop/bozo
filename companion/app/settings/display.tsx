@@ -1,4 +1,5 @@
-import { Screen, Section, SectionLabel } from '~/components/screen';
+import { Screen } from '~/components/screen';
+import { Status } from '~/components/status';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,38 +10,32 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Card } from '~/components/ui/card';
 import { Icon } from '~/components/ui/icon';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { Separator } from '~/components/ui/separator';
-import { Skeleton } from '~/components/ui/skeleton';
 import { Text } from '~/components/ui/text';
-import { boardActivity, boardBadge } from '~/lib/board';
+import { hasCalendars, lastSyncAgo } from '~/lib/board';
+import { cn } from '~/lib/utils';
 import {
   openBleSettings,
   openLocationSettings,
   scanForDevices,
   type BleScanProblem,
 } from '~/src/ble/adapter';
+import type { FoundDevice } from '~/src/ble/transport';
 import { trimPhoneName } from '~/src/store/settings';
 import { useDevice } from '~/src/state/device';
-import type { FoundDevice } from '~/src/ble/transport';
 import { useFocusEffect } from 'expo-router';
-import { BatteryWarning, Radio } from 'lucide-react-native';
+import { Radio } from 'lucide-react-native';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-/* How long one scan pass runs. The device only advertises for a few seconds
- * after a wake, so this is generous rather than tight - a scan that ends too
- * early just means an empty list, not a wrong one. */
+/* How long one scan pass runs. A scan that ends early is an empty list, not a
+ * wrong one. */
 const SCAN_MS = 6000;
 
-/* How often the link status re-reads itself while this screen is open. Only the
- * battery-optimisation half is shown, and only when it is true, but Android can
- * change it from a system dialog while this screen is up. */
+/* How often the link status re-reads while this screen is open; Android can
+ * change it from a system dialog. */
 const STATUS_POLL_MS = 3000;
 
 export default function DisplayScreen() {
@@ -51,9 +46,7 @@ export default function DisplayScreen() {
     disconnect,
     syncing,
     board,
-    lastResult,
     lastSyncAt,
-    lastSyncBackground,
     linkStatus,
     refreshLinkStatus,
     requestBatteryExemption,
@@ -70,7 +63,7 @@ export default function DisplayScreen() {
     setScanning(true);
     const stop = scanForDevices(
       (d) => setDevices((prev) => (prev.some((x) => x.id === d.id) ? prev : [...prev, d])),
-      (problem) => setScanError(problem),
+      (problem) => setScanError(problem)
     );
     const timer = setTimeout(() => {
       stop();
@@ -87,7 +80,7 @@ export default function DisplayScreen() {
       void refreshLinkStatus();
       const id = setInterval(() => void refreshLinkStatus(), STATUS_POLL_MS);
       return () => clearInterval(id);
-    }, [refreshLinkStatus]),
+    }, [refreshLinkStatus])
   );
 
   // Scan once on mount. Pull-to-refresh (below) starts another pass; the cleanup
@@ -103,125 +96,128 @@ export default function DisplayScreen() {
         setPairingId(null);
       }
     },
-    [pair],
+    [pair]
   );
 
   const paired = settings.deviceId !== null;
-  const badge = boardBadge({
-    syncing,
-    board,
-    failed: lastResult?.outcome === 'failed',
-    everSeen: board !== null || lastSyncAt !== null,
-  });
+  const configured = hasCalendars(settings);
+  const sub = paired
+    ? `Last sync ${lastSyncAgo(board, lastSyncAt, configured)}.`
+    : 'Wake the display, then pair it. Scanning takes six seconds.';
 
   return (
     <Screen
       title="Display"
+      sub={sub}
       back
       refreshing={scanning}
-      onRefresh={() => new Promise<void>((resolve) => {
-        const cleanup = runScan();
-        setTimeout(() => {
-          cleanup();
-          resolve();
-        }, SCAN_MS);
-      })}>
-      {paired ? (
-        <Section label="Connected">
-          <Card className="gap-0 rounded-lg border border-border bg-card p-4">
+      onRefresh={() =>
+        new Promise<void>((resolve) => {
+          const cleanup = runScan();
+          setTimeout(() => {
+            cleanup();
+            resolve();
+          }, SCAN_MS);
+        })
+      }>
+      <View className="gap-3 px-[18px]">
+        {paired ? (
+          <View className="gap-3 rounded-lg border border-border bg-card px-3 py-3">
             <View className="flex-row items-center gap-3">
-              <View className="flex-1">
-                <Text className="font-mono-md text-base text-foreground">
+              <View className="h-9 w-9 items-center justify-center rounded-md bg-pop">
+                <Text className="font-mono-bd text-xs text-pop-foreground">EC</Text>
+              </View>
+              <View className="min-w-0 flex-1">
+                <Text className="font-sans-sb text-sm text-foreground">
                   {settings.deviceName ?? 'bozo'}
                 </Text>
-                <Text className="font-mono text-xs text-muted-foreground">
+                <Text className="mt-0.5 font-mono text-xs text-muted-foreground">
                   {settings.deviceId}
                 </Text>
               </View>
-              <Badge variant="outline" className="rounded-sm border-border px-2">
-                <Text className="font-mono-bd text-xs uppercase tracking-label text-muted-foreground">
-                  {badge.label}
-                </Text>
-              </Badge>
+              <Status tone={board ? 'ok' : 'idle'}>{board ? 'Paired' : 'No reply yet'}</Status>
             </View>
 
-            <Separator className="my-4 bg-border" />
-
-            <View className="flex-row items-center justify-between gap-3">
-              <Text className="flex-1 font-mono text-xs text-muted-foreground">
-                {boardActivity(board, lastSyncAt, lastSyncBackground)}
+            <View className="flex-row items-center justify-between gap-3 border-t border-border pt-2">
+              <Text className="font-sans text-xs text-muted-foreground">
+                Last sync{' '}
+                <Text className="font-mono text-xs text-foreground">
+                  {lastSyncAgo(board, lastSyncAt, configured)}
+                </Text>
               </Text>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="h-9 rounded-md border-border px-4">
-                    <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-                      Disconnect
-                    </Text>
-                  </Button>
+                  <Pressable accessibilityRole="button">
+                    <Text className="font-sans text-xs text-destructive underline">Disconnect</Text>
+                  </Pressable>
                 </AlertDialogTrigger>
                 <AlertDialogContent className="rounded-lg border-border bg-card">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="font-mono-bd text-lg text-foreground">
+                    <AlertDialogTitle className="font-sans-sb text-lg text-foreground">
                       Disconnect {settings.deviceName ?? 'this display'}?
                     </AlertDialogTitle>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel className="rounded-md border-border">
-                      <Text className="font-mono-md text-sm">Cancel</Text>
+                      <Text className="font-sans-md text-sm">Cancel</Text>
                     </AlertDialogCancel>
-                    <AlertDialogAction className="rounded-md bg-pop" onPress={disconnect}>
-                      <Text className="font-mono-md text-sm text-pop-foreground">Disconnect</Text>
+                    <AlertDialogAction className="rounded-md bg-destructive" onPress={disconnect}>
+                      <Text className="font-sans-md text-sm text-destructive-foreground">
+                        Disconnect
+                      </Text>
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             </View>
-          </Card>
-
-          {/* Only when Android is actually throttling us, so it is a fault report
-              rather than one more permanent nag to learn to ignore. The link is
-              always on now; this is the one thing that can silently stop it. */}
-          {linkStatus.batteryOptimised ? (
-            <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-              <View className="flex-row items-center gap-3">
-                <Icon as={BatteryWarning} size={16} className="text-muted-foreground" />
-                <Text className="flex-1 font-mono text-xs leading-5 text-muted-foreground">
-                  Android may stop the display reaching this phone.
-                </Text>
-                <Button
-                  variant="outline"
-                  className="h-9 rounded-md border-border px-4"
-                  onPress={requestBatteryExemption}>
-                  <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-                    Allow
-                  </Text>
-                </Button>
-              </View>
-            </Card>
-          ) : null}
-        </Section>
-      ) : null}
-
-      <Section label="This phone">
-        <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-          <View className="gap-2">
-            <Label>
-              <SectionLabel>Name</SectionLabel>
-            </Label>
-            <Input
-              value={settings.phoneName ?? ''}
-              onChangeText={(name) => update({ phoneName: trimPhoneName(name) })}
-              placeholder="Phone name"
-              className="h-10 rounded-md border-border bg-background font-mono text-sm text-foreground"
-            />
           </View>
-        </Card>
-      </Section>
+        ) : null}
 
-      <Section label="Found nearby">
+        <View className="mt-1 flex-row items-baseline justify-between">
+          <Text className="font-sans-sb text-xs text-muted-foreground">Link</Text>
+          <Text className="font-sans text-xs text-dim">Always on</Text>
+        </View>
+        <View className="overflow-hidden rounded-lg border border-border bg-card">
+          <LinkRow
+            title="Standing link"
+            description="Bluetooth"
+            value={!paired ? 'Not paired' : linkStatus.serviceRunning ? 'Running' : 'Stopped'}
+            fault={paired && !linkStatus.serviceRunning}
+          />
+          <LinkRow
+            divider
+            title="Battery optimisation"
+            description={
+              linkStatus.batteryOptimised
+                ? 'Android may stop the display reaching this phone'
+                : 'Android'
+            }
+            value={linkStatus.batteryOptimised ? 'Restricted' : 'Unrestricted'}
+            fault={linkStatus.batteryOptimised}
+            action={linkStatus.batteryOptimised ? 'Allow' : undefined}
+            onAction={requestBatteryExemption}
+          />
+        </View>
+
+        <Text className="mt-1 font-sans-sb text-xs text-muted-foreground">This phone</Text>
+        <View className="rounded-lg border border-border bg-card px-3 py-3">
+          <Text className="mb-1.5 font-sans text-xs text-muted-foreground">Name</Text>
+          <Input
+            value={settings.phoneName ?? ''}
+            onChangeText={(name) => update({ phoneName: trimPhoneName(name) })}
+            placeholder="Phone name"
+            className="h-10 rounded-md border-border bg-background font-sans text-sm text-foreground"
+          />
+        </View>
+
+        <View className="mt-1 flex-row items-baseline justify-between">
+          <Text className="font-sans-sb text-xs text-muted-foreground">Found nearby</Text>
+          {scanning ? <Text className="font-sans text-xs text-dim">Scanning…</Text> : null}
+        </View>
+
         {scanError ? (
           <View className="gap-2">
-            <Text className="font-mono text-xs leading-5 text-destructive">
+            <Text className="font-sans text-xs leading-5 text-destructive">
               {scanError.message}
             </Text>
             {/* Only when there is somewhere to go: Android stops showing the prompt
@@ -230,13 +226,14 @@ export default function DisplayScreen() {
             {scanError.fix ? (
               <Button
                 variant="outline"
-                className="h-9 self-start rounded-md border-border px-4"
+                className="h-9 self-start rounded-md border-border px-3"
                 onPress={() => {
                   /* A ROM with no handler for the location intent just leaves us here. */
-                  const open = scanError.fix === 'location' ? openLocationSettings : openBleSettings;
+                  const open =
+                    scanError.fix === 'location' ? openLocationSettings : openBleSettings;
                   void open().catch(() => {});
                 }}>
-                <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
+                <Text className="font-sans-md text-xs text-foreground">
                   {scanError.fix === 'location' ? 'Location settings' : 'App settings'}
                 </Text>
               </Button>
@@ -248,66 +245,103 @@ export default function DisplayScreen() {
           const isPaired = d.id === settings.deviceId;
           const isPairingThis = pairingId === d.id;
           return (
-            <Card key={d.id} className="gap-0 rounded-lg border border-border bg-card p-4">
-              <View className="flex-row items-center gap-3">
-                <Icon as={Radio} className="text-muted-foreground" size={17} />
-                <Text className="flex-1 font-mono-md text-base text-foreground">
-                  {d.name ?? 'bozo'}
-                </Text>
+            <View
+              key={d.id}
+              className="flex-row items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+              <Icon as={Radio} className="text-muted-foreground" size={17} />
+              <Text className="min-w-0 flex-1 font-sans-md text-sm text-foreground">
+                {d.name ?? 'bozo'}
+              </Text>
 
-                {isPaired ? (
-                  <Badge variant="outline" className="rounded-sm border-border px-2">
-                    <Text className="font-mono text-xs uppercase tracking-label text-muted-foreground">
-                      Paired
-                    </Text>
-                  </Badge>
-                ) : (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        disabled={syncing || isPairingThis}
-                        className="h-9 rounded-md border-border px-4">
-                        <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-                          {isPairingThis ? 'Pairing…' : 'Pair'}
-                        </Text>
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent className="rounded-lg border-border bg-card">
-                      <AlertDialogHeader>
-                        <AlertDialogTitle className="font-mono-bd text-lg text-foreground">
-                          Pair {d.name ?? 'this display'}?
-                        </AlertDialogTitle>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel className="rounded-md border-border">
-                          <Text className="font-mono-md text-sm">Cancel</Text>
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                          className="rounded-md bg-pop"
-                          onPress={() => void handlePair(d)}>
-                          <Text className="font-mono-md text-sm text-pop-foreground">Pair</Text>
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
-              </View>
-            </Card>
+              {isPaired ? (
+                <Text className="font-sans text-xs text-muted-foreground">Paired</Text>
+              ) : (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      disabled={syncing || isPairingThis}
+                      className="h-9 rounded-md border-border px-3">
+                      <Text className="font-sans-md text-xs text-foreground">
+                        {isPairingThis ? 'Pairing…' : 'Pair'}
+                      </Text>
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="rounded-lg border-border bg-card">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="font-sans-sb text-lg text-foreground">
+                        Pair {d.name ?? 'this display'}?
+                      </AlertDialogTitle>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="rounded-md border-border">
+                        <Text className="font-sans-md text-sm">Cancel</Text>
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        className="rounded-md bg-foreground"
+                        onPress={() => void handlePair(d)}>
+                        <Text className="font-sans-md text-sm text-background">Pair</Text>
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </View>
           );
         })}
 
         {scanning ? (
-          <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-            <View className="flex-row items-center gap-3">
-              <Skeleton className="h-4 w-4 rounded-sm bg-secondary" />
-              <Skeleton className="h-3 w-32 rounded-sm bg-secondary" />
-            </View>
-          </Card>
+          <View className="gap-2">
+            {[0, 1].map((i) => (
+              <View key={i} className="h-12 rounded-lg border border-border bg-card opacity-60" />
+            ))}
+          </View>
         ) : devices.length === 0 ? (
-          <Text className="font-mono text-sm text-muted-foreground">Nothing found.</Text>
+          <Text className="font-sans text-sm text-muted-foreground">
+            Nothing found. Wake the display and try again.
+          </Text>
         ) : null}
-      </Section>
+      </View>
     </Screen>
+  );
+}
+
+function LinkRow({
+  title,
+  description,
+  value,
+  fault,
+  action,
+  onAction,
+  divider,
+}: {
+  title: string;
+  description: string;
+  value: string;
+  fault?: boolean;
+  action?: string;
+  onAction?: () => void;
+  divider?: boolean;
+}) {
+  return (
+    <View
+      className={cn(
+        'flex-row items-center gap-3 px-3 py-2.5',
+        divider && 'border-t border-border'
+      )}>
+      <View className="min-w-0 flex-1">
+        <Text className="font-sans-md text-sm text-foreground">{title}</Text>
+        <Text className="mt-0.5 font-sans text-xs text-dim">{description}</Text>
+      </View>
+      <Text
+        className={cn('font-sans text-xs', fault ? 'text-destructive' : 'text-muted-foreground')}>
+        {value}
+      </Text>
+      {action && onAction ? (
+        <Pressable onPress={onAction} accessibilityRole="button">
+          <Text className="font-sans text-xs text-pop underline">{action}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }

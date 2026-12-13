@@ -17,8 +17,7 @@ enum class MockProfile {
 
 class MockSource : public CalendarSource {
  public:
-  MockSource(const char *name, MockProfile profile)
-      : name_(name), profile_(profile) {}
+  MockSource(const char *name, MockProfile profile) : name_(name), profile_(profile) {}
 
   const char *name() const override { return name_; }
   bool fetchDay(const model::Date &day, model::EventList &out) override;

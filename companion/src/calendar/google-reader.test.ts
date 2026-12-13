@@ -78,7 +78,10 @@ describe('googleReader', () => {
       { summary: 'Offsite', start: { date: '2026-09-18' }, end: { date: '2026-09-20' } },
     ]);
     const days = await reader().readRange(0, FROM, 4);
-    assert.deepEqual(days.map((d) => d.length), [0, 1, 1, 0]);
+    assert.deepEqual(
+      days.map((d) => d.length),
+      [0, 1, 1, 0]
+    );
     assert.equal(days[1][0].startMin, 0);
   });
 

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      firmware: ${{ steps.filter.outputs.firmware }}
+      companion: ${{ steps.filter.outputs.companion }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find changed paths
+        id: filter
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          # An unknown base (new branch, force push) means "assume everything changed".
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git hash-object -t tree /dev/null)"
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
+          printf '%s\n' "$changed"
+          if grep -Eq '^(src/|lib/|platformio\.ini$|tools/fetch_lvgl\.sh$|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            echo firmware=true >> "$GITHUB_OUTPUT"
+          else
+            echo firmware=false >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '^(companion/(src/|package\.json$|package-lock\.json$|tsconfig\.json$)|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+            echo companion=true >> "$GITHUB_OUTPUT"
+          else
+            echo companion=false >> "$GITHUB_OUTPUT"
+          fi
+
+  firmware:
+    needs: changes
+    # dev pushes are the Dev firmware workflow's job; this guards everything else.
+    if: needs.changes.outputs.firmware == 'true' && github.ref != 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version is `git describe`; a shallow clone has no tags to describe.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Fetch LVGL
+        run: ./tools/fetch_lvgl.sh
+      - name: Build firmware
+        run: pio run -e esp32-c6
+      # The build is already paid for; make it downloadable rather than log-only.
+      - name: Stage the images
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          cp .pio/build/esp32-c6/firmware.bin "bozo-ci-${sha}.bin"
+          cp .pio/build/esp32-c6/firmware.factory.bin "bozo-ci-${sha}.factory.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-ci
+          path: bozo-ci-*.bin
+          retention-days: 7
+          if-no-files-found: error
+
+  companion:
+    needs: changes
+    if: needs.changes.outputs.companion == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run companion tests
+        run: npm test
+      - name: Check the version mirrors
+        run: npm run version:check

@@ -103,6 +103,6 @@ bool persist_power_restore(PowerCounters *out);
 void persist_save_clock(uint32_t epoch);
 bool persist_load_clock(uint32_t *out);
 
-} // namespace platform
+}  // namespace platform
 
-#endif // PLATFORM_PERSIST_H
+#endif  // PLATFORM_PERSIST_H

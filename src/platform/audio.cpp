@@ -7,15 +7,14 @@
 
 // Vendored audio stack (lib/waveshare_audio). These are the component's public
 // entry points; the -I paths that make them resolvable live in platformio.ini.
-#include "codec_board.h"                // set_codec_board_type()
-#include "codec_init.h"                 // codec_init_cfg_t, init_codec(), get_playback_handle()
-#include "esp_codec_dev.h"              // esp_codec_dev_open/write/set_out_vol
-#include "port_i2c.h"                   // I2cMasterBus
-
-#include "platform/epaper_config.h"     // I2C pins, board constants
-#include "assets/elec_plip.h"           // elec_plip_pcm[] nav click (private to this file)
-#include "assets/record_chime.h"        // record_chime_pcm[] start cue (private to this file)
-#include "assets/record_stop_chime.h"   // record_stop_chime_pcm[] stop cue (private)
+#include "assets/elec_plip.h"     // elec_plip_pcm[] nav click (private to this file)
+#include "assets/record_chime.h"  // record_chime_pcm[] start cue (private to this file)
+#include "assets/record_stop_chime.h"  // record_stop_chime_pcm[] stop cue (private)
+#include "codec_board.h"               // set_codec_board_type()
+#include "codec_init.h"     // codec_init_cfg_t, init_codec(), get_playback_handle()
+#include "esp_codec_dev.h"  // esp_codec_dev_open/write/set_out_vol
+#include "platform/epaper_config.h"  // I2C pins, board constants
+#include "port_i2c.h"                // I2cMasterBus
 
 namespace platform {
 
@@ -131,14 +130,12 @@ void play_cue_pcm() {
   const Cue cue = g_cue;
   const unsigned char *pcm =
       cue == Cue::RecordStop ? record_stop_chime_pcm : elec_plip_pcm;
-  const unsigned int pcm_len = cue == Cue::RecordStop
-                                   ? record_stop_chime_pcm_len
-                                   : elec_plip_pcm_len;
+  const unsigned int pcm_len =
+      cue == Cue::RecordStop ? record_stop_chime_pcm_len : elec_plip_pcm_len;
   if (stream_open()) {
     // esp_codec_dev_write wants a non-const buffer; the data lives in flash and
     // is only read, so casting away const is safe here.
-    esp_codec_dev_write(g_playback, const_cast<unsigned char *>(pcm),
-                        (int)pcm_len);
+    esp_codec_dev_write(g_playback, const_cast<unsigned char *>(pcm), (int)pcm_len);
     // The write returned when the last byte reached the DMA ring, not the
     // speaker. Hold the DAC up until the ring has drained (see kDrainMs).
     vTaskDelay(pdMS_TO_TICKS(kDrainMs));
@@ -172,8 +169,8 @@ void audio_init(bool self_test) {
 
   // 1) I2C bus. Shared singleton; the codec stack picks the same port up again
   //    via the IDF driver registry rather than re-initialising it.
-  I2cMasterBus *bus = I2cMasterBus::requestInstance(
-      ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN, ESP32_I2C_DEV_NUM);
+  I2cMasterBus *bus = I2cMasterBus::requestInstance(ESP32_I2C_SCL_PIN, ESP32_I2C_SDA_PIN,
+                                                    ESP32_I2C_DEV_NUM);
   if (bus == nullptr) {
     ESP_LOGE(TAG, "I2C bus init failed; audio disabled");
     return;
@@ -257,8 +254,7 @@ void audio_play_record_cue_blocking() {
     return;
   }
   if (stream_open()) {
-    esp_codec_dev_write(g_playback,
-                        const_cast<unsigned char *>(record_chime_pcm),
+    esp_codec_dev_write(g_playback, const_cast<unsigned char *>(record_chime_pcm),
                         (int)record_chime_pcm_len);
     vTaskDelay(pdMS_TO_TICKS(kDrainMs));
     stream_close();

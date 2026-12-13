@@ -1,4 +1,5 @@
-import { Screen, Section, SectionLabel } from '~/components/screen';
+import { Screen } from '~/components/screen';
+import { Status } from '~/components/status';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,25 +11,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Card } from '~/components/ui/card';
+import { Icon } from '~/components/ui/icon';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { Text } from '~/components/ui/text';
 import { isGoogleClientId } from '~/src/calendar/google-config';
 import type { GoogleAccount } from '~/src/store/accounts';
 import { useDevice } from '~/src/state/device';
 import { useFocusEffect } from 'expo-router';
+import { AlertTriangle } from 'lucide-react-native';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-/* How stale an account's calendar list may get before this screen quietly re-reads
- * it. There used to be a Refresh button; it was one more control for a job nobody
- * should have to know about, so the screen does it on arrival instead. Google's
- * list changes without telling anyone - a calendar shared with you just appears -
- * and the only moment that matters is when someone is looking at the picker
- * wondering where it is, which is exactly now. */
+/* How stale a calendar list may get before the screen re-reads it on arrival.
+ * Google's list changes without telling anyone. */
 const CALENDARS_STALE_MS = 6 * 60 * 60_000;
 
 export default function AccountsScreen() {
@@ -59,27 +55,43 @@ export default function AccountsScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
+      /* Retry failed and stale accounts on arrival: the failure may have been the
+       * network, and this is where a person comes to check. */
       for (const account of accountsRef.current) {
-        if (account.authError) continue; // it cannot be read; say so, don't retry
-        if (Date.now() - account.calendarsAt < CALENDARS_STALE_MS) continue;
+        const stale = Date.now() - account.calendarsAt >= CALENDARS_STALE_MS;
+        if (!account.authError && !stale) continue;
         void refreshRef.current(account);
       }
-    }, []),
+    }, [])
   );
 
+  const revoked = accounts.filter((a) => a.authError).length;
+  const sub =
+    accounts.length === 0
+      ? 'No Google accounts yet.'
+      : `${accounts.length === 1 ? 'Read only' : 'Both read only'}${
+          revoked > 0 ? `; ${revoked === 1 ? 'one needs' : `${revoked} need`} sign-in` : ''
+        }.`;
+
   return (
-    <Screen title="Accounts" back>
-      <Section label={accounts.length > 0 ? 'Signed in' : undefined}>
-        {accounts.map((account) => (
-          <AccountCard
-            key={account.id}
-            account={account}
-            busy={accountBusy}
-            onSignIn={() => void startSignIn()}
-            onSignOut={() => void signOut(account)}
-          />
-        ))}
-        <AddAccountCard
+    <Screen title="Accounts" sub={accounts.length > 0 ? sub : 'No Google accounts yet.'} back>
+      <View className="gap-3 px-[18px]">
+        {accounts.length > 0 ? (
+          <View className="overflow-hidden rounded-lg border border-border bg-card">
+            {accounts.map((account, i) => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                first={i === 0}
+                busy={accountBusy}
+                onSignIn={() => void startSignIn()}
+                onSignOut={() => void signOut(account)}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        <AddAccount
           busy={accountBusy}
           error={error}
           configured={isGoogleClientId(googleClientId)}
@@ -87,117 +99,103 @@ export default function AccountsScreen() {
           onSaveClientId={setGoogleClientId}
           onSignIn={() => void startSignIn()}
         />
-      </Section>
-
-      <Section>
-        <Text className="font-mono text-xs leading-5 text-muted-foreground">
-          A slot merges whatever you tick on the Slots tab, so which calendar feeds
-          which spine label is chosen there, not here.
-        </Text>
-      </Section>
+      </View>
     </Screen>
   );
 }
 
-/* One signed-in Google account: the address, and the way out.
- *
- * The address is the whole identity. There was a user-settable name here too, on
- * the theory that the slot picker needed something friendlier to group by - but an
- * address is already unambiguous, which is the only property that job needs, and a
- * second name for the same account is a thing to keep in sync for no gain. */
-function AccountCard({
+function AccountRow({
   account,
+  first,
   busy,
   onSignIn,
   onSignOut,
 }: {
   account: GoogleAccount;
+  first: boolean;
   busy: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
 }) {
   return (
-    <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="flex-1 font-mono text-sm text-foreground">{account.email}</Text>
-        {account.authError ? (
-          /* The one pop on this screen, and it earns it the way ERR does on the
-             panel: a revoked account otherwise just stops producing events, which is
-             indistinguishable from a quiet week. */
-          <Badge className="rounded-sm border-0 bg-pop px-2">
-            <Text className="font-mono-bd text-xs uppercase tracking-label text-pop-foreground">
-              Sign in again
-            </Text>
-          </Badge>
-        ) : null}
+    <View className={first ? undefined : 'border-t border-border'}>
+      <View className="flex-row items-start justify-between gap-3 px-3 py-2.5">
+        <View className="min-w-0 flex-1">
+          <Text className="font-mono text-xs text-foreground">{account.email}</Text>
+          <Text className="mt-1 font-sans text-xs text-dim">
+            {account.calendars.length} {account.calendars.length === 1 ? 'calendar' : 'calendars'},
+            read only
+          </Text>
+        </View>
+        <Status tone={account.authError ? 'warn' : 'ok'}>
+          {account.authError ? 'Sign-in needed' : 'Signed in'}
+        </Status>
       </View>
 
       {account.authError ? (
-        <Text className="mt-3 font-mono text-xs leading-5 text-muted-foreground">
-          Google stopped accepting this account ({account.authError}). Its days are
-          frozen at whatever was last fetched until you sign in again.
-        </Text>
-      ) : null}
-
-      <View className="mt-4 flex-row gap-2">
-        {account.authError ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onPress={onSignIn}
-            className="rounded-md border-border">
-            <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-              Sign in
+        <>
+          <View className="flex-row gap-2 border-t border-border bg-secondary px-3 py-2.5">
+            <Icon as={AlertTriangle} size={13} className="mt-0.5 text-destructive" />
+            <Text className="min-w-0 flex-1 font-sans text-xs leading-[17px] text-muted-foreground">
+              Google stopped accepting this account (
+              <Text className="font-mono text-xs text-foreground">{account.authError}</Text>
+              ). Its days are frozen until you sign in again.
             </Text>
-          </Button>
-        ) : null}
-
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
+          </View>
+          <View className="flex-row items-center gap-3 border-t border-border px-3 py-2">
             <Button
-              variant="outline"
               disabled={busy}
-              className="h-9 rounded-md border-border px-4">
-              <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-                Sign out
-              </Text>
+              onPress={onSignIn}
+              className="h-9 rounded-md bg-foreground px-3">
+              <Text className="font-sans-md text-xs text-background">Sign in again</Text>
             </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent className="rounded-lg border-border bg-card">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="font-mono-bd text-lg text-foreground">
-                Sign out of {account.email}?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="font-mono text-sm text-muted-foreground">
-                Its calendars are removed from every slot and the saved sign-in is
-                deleted from this phone. The account itself is untouched — revoke the
-                app’s access at myaccount.google.com if you want that too.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="rounded-md border-border">
-                <Text className="font-mono-md text-sm">Cancel</Text>
-              </AlertDialogCancel>
-              <AlertDialogAction className="rounded-md bg-pop" onPress={onSignOut}>
-                <Text className="font-mono-md text-sm text-pop-foreground">Sign out</Text>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </View>
-    </Card>
+            <Pressable onPress={onSignOut} accessibilityRole="button">
+              <Text className="font-sans text-xs text-muted-foreground underline">Remove</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <View className="flex-row items-center gap-3 border-t border-border px-3 py-2">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                disabled={busy}
+                className="h-9 rounded-md border-border px-3">
+                <Text className="font-sans-md text-xs text-foreground">Sign out</Text>
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="rounded-lg border-border bg-card">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="font-sans-sb text-lg text-foreground">
+                  Sign out of {account.email}?
+                </AlertDialogTitle>
+                <AlertDialogDescription className="font-sans text-sm leading-5 text-muted-foreground">
+                  Its calendars are removed from every slot and the saved sign-in is deleted from
+                  this phone. The account itself is untouched. Revoke the app’s access at
+                  myaccount.google.com if you want that too.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="rounded-md border-border">
+                  <Text className="font-sans-md text-sm">Cancel</Text>
+                </AlertDialogCancel>
+                <AlertDialogAction className="rounded-md bg-destructive" onPress={onSignOut}>
+                  <Text className="font-sans-md text-sm text-destructive-foreground">Sign out</Text>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </View>
+      )}
+    </View>
   );
 }
 
-/* Getting another account in: a browser tab, one read-only calendar scope, and the
- * account goes nowhere else on the phone.
- *
- * Sign-in uses the user's OWN Google Cloud OAuth client, never one baked into the
- * app - that is what lets this project be published without its author's id
- * becoming everyone's. The field below is where that id goes; nothing is stored or
- * shipped behind it. See docs/GOOGLE_ACCOUNTS.md. */
-function AddAccountCard({
+/* A browser tab, one read-only calendar scope, and the user's own Google Cloud
+ * OAuth client. Nothing is stored or shipped behind the id; see
+ * docs/GOOGLE_ACCOUNTS.md. */
+function AddAccount({
   busy,
   error,
   configured,
@@ -213,6 +211,7 @@ function AddAccountCard({
   onSignIn: () => void;
 }) {
   const [draft, setDraft] = React.useState(clientId);
+  const [editing, setEditing] = React.useState(!configured);
   React.useEffect(() => setDraft(clientId), [clientId]);
 
   const trimmed = draft.trim();
@@ -220,60 +219,69 @@ function AddAccountCard({
   const dirty = trimmed !== clientId;
 
   return (
-    <Card className="gap-0 rounded-lg border border-border bg-card p-4">
+    <View className="gap-3 rounded-lg border border-border bg-card px-3 py-3">
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="flex-1 font-mono-md text-sm text-foreground">Add a Google account</Text>
+        <Text className="min-w-0 flex-1 font-sans-md text-sm text-foreground">
+          Add a Google account
+        </Text>
         <Button
-          variant="outline"
           disabled={busy || !configured}
           onPress={onSignIn}
-          className="h-9 rounded-md border-border px-4">
-          <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
+          className="h-9 rounded-md bg-foreground px-3">
+          <Text className="font-sans-md text-xs text-background">
             {busy ? 'Signing in…' : 'Sign in'}
           </Text>
         </Button>
       </View>
 
-      <View className="mt-4 gap-2">
-        <Label>
-          <SectionLabel>Google client id</SectionLabel>
-        </Label>
-        <Input
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="000000-xxxxxxxx.apps.googleusercontent.com"
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          className="h-10 rounded-md border-border bg-background font-mono text-sm text-foreground"
-        />
-        <View className="flex-row items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!valid || !dirty}
-            onPress={() => void onSaveClientId(trimmed)}
-            className="rounded-md border-border">
-            <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-              {dirty || !configured ? 'Save' : 'Saved'}
-            </Text>
-          </Button>
-          {trimmed && !valid ? (
-            <Text className="flex-1 font-mono text-xs text-muted-foreground">
-              That doesn’t end in .apps.googleusercontent.com.
-            </Text>
-          ) : null}
+      {configured && !editing ? (
+        <View className="flex-row items-center gap-2">
+          <Text className="font-sans text-xs text-dim">Using your own client id.</Text>
+          <Pressable onPress={() => setEditing(true)} accessibilityRole="button">
+            <Text className="font-sans text-xs text-pop underline">Change</Text>
+          </Pressable>
         </View>
-        <Text className="font-mono text-xs leading-5 text-muted-foreground">
-          {configured
-            ? 'From your own Google Cloud project. Changing it later means signing every account in again.'
-            : 'Sign-in uses your own Google Cloud OAuth client, not the app author’s. Create one for package io.github.timboop.bozo — see docs/GOOGLE_ACCOUNTS.md — and paste its client id here.'}
-        </Text>
-      </View>
+      ) : (
+        <View className="gap-2">
+          <Text className="font-sans text-xs text-muted-foreground">Google client id</Text>
+          <Input
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="000000-xxxxxxxx.apps.googleusercontent.com"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            className="h-10 rounded-md border-border bg-background font-mono text-xs text-foreground"
+          />
+          <View className="flex-row items-center gap-3">
+            <Button
+              variant="outline"
+              disabled={!valid || !dirty}
+              onPress={() => void onSaveClientId(trimmed)}
+              className="h-9 rounded-md border-border px-3">
+              <Text className="font-sans-md text-xs text-foreground">
+                {dirty || !configured ? 'Save' : 'Saved'}
+              </Text>
+            </Button>
+            {configured ? (
+              <Pressable onPress={() => setEditing(false)} accessibilityRole="button">
+                <Text className="font-sans text-xs text-muted-foreground underline">Cancel</Text>
+              </Pressable>
+            ) : null}
+            {trimmed && !valid ? (
+              <Text className="flex-1 font-sans text-xs text-destructive">
+                That doesn’t end in .apps.googleusercontent.com.
+              </Text>
+            ) : null}
+          </View>
+          <Text className="font-sans text-xs leading-5 text-dim">
+            Sign-in uses your own Google Cloud OAuth client, not the app author’s. Create one for
+            package io.github.timboop.bozo and paste its client id here.
+          </Text>
+        </View>
+      )}
 
-      {error ? (
-        <Text className="mt-3 font-mono text-xs leading-5 text-muted-foreground">{error}</Text>
-      ) : null}
-    </Card>
+      {error ? <Text className="font-sans text-xs leading-5 text-destructive">{error}</Text> : null}
+    </View>
   );
 }

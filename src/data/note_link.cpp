@@ -50,9 +50,7 @@ void unlock() {
   if (g_mux != nullptr) xSemaphoreGive(g_mux);
 }
 
-bool time_reached(uint32_t deadline) {
-  return (int32_t)(millis() - deadline) >= 0;
-}
+bool time_reached(uint32_t deadline) { return (int32_t)(millis() - deadline) >= 0; }
 
 /* Queue a manifest for whatever note is next, or cancel the offer when nothing
  * is pending. Repeated notifies cover a phone that subscribes just after the
@@ -71,8 +69,7 @@ void arm_manifest(uint32_t delay_ms) {
 void send_manifest() {
   uint8_t buf[kNoteManifestBytes];
   const size_t n = note_wire_encode_manifest(buf, sizeof(buf), g_manifest);
-  if (n == 0 ||
-      !platform::ble_notify(platform::BleChannel::NoteUp, buf, n)) {
+  if (n == 0 || !platform::ble_notify(platform::BleChannel::NoteUp, buf, n)) {
     g_manifest_next_ms = millis() + 250;
     return;
   }
@@ -81,29 +78,25 @@ void send_manifest() {
   g_manifest_next_ms = now + kManifestRepeatMs;
   if (now >= g_manifest_until_ms) g_manifest_due = false;
   Serial.printf("[ble] note manifest -> phone id=%lu bytes=%lu pending=%u\n",
-                (unsigned long)g_manifest.note_id,
-                (unsigned long)g_manifest.total_bytes,
+                (unsigned long)g_manifest.note_id, (unsigned long)g_manifest.total_bytes,
                 (unsigned)g_manifest.pending_count);
 }
 
 void handle_get_chunk(const NoteGetChunk &get) {
-  const size_t want =
-      get.max_len > kNoteChunkMaxData ? kNoteChunkMaxData : get.max_len;
-  const int got =
-      note_store_read_chunk(get.note_id, get.offset, g_chunk_data, want);
+  const size_t want = get.max_len > kNoteChunkMaxData ? kNoteChunkMaxData : get.max_len;
+  const int got = note_store_read_chunk(get.note_id, get.offset, g_chunk_data, want);
   if (got <= 0) {
     Serial.printf("[ble] note chunk %lu@%lu unavailable (%d)\n",
                   (unsigned long)get.note_id, (unsigned long)get.offset, got);
     return;
   }
 
-  const size_t n = note_wire_encode_chunk(g_chunk_msg, sizeof(g_chunk_msg),
-                                          get.note_id, get.offset, g_chunk_data,
-                                          (size_t)got);
+  const size_t n = note_wire_encode_chunk(g_chunk_msg, sizeof(g_chunk_msg), get.note_id,
+                                          get.offset, g_chunk_data, (size_t)got);
   if (n == 0) return;
   if (!platform::ble_notify(platform::BleChannel::NoteUp, g_chunk_msg, n)) {
-    Serial.printf("[ble] note chunk %lu@%lu notify failed\n",
-                  (unsigned long)get.note_id, (unsigned long)get.offset);
+    Serial.printf("[ble] note chunk %lu@%lu notify failed\n", (unsigned long)get.note_id,
+                  (unsigned long)get.offset);
     return;
   }
   if (get.offset == 0) {
@@ -144,20 +137,20 @@ void note_link_on_message(const uint8_t *msg, size_t len) {
 
   Command cmd = {};
   switch (msg[0]) {
-  case kNoteDownGetChunk:
-    if (!note_wire_decode_get_chunk(msg, len, &cmd.get)) return;
-    cmd.kind = CmdKind::GetChunk;
-    break;
-  case kNoteDownAck:
-    if (!note_wire_decode_ack(msg, len, &cmd.ack)) return;
-    cmd.kind = CmdKind::Ack;
-    break;
-  case kNoteDownTranscript:
-    if (!note_wire_decode_transcript(msg, len, &cmd.transcript)) return;
-    cmd.kind = CmdKind::Transcript;
-    break;
-  default:
-    return;
+    case kNoteDownGetChunk:
+      if (!note_wire_decode_get_chunk(msg, len, &cmd.get)) return;
+      cmd.kind = CmdKind::GetChunk;
+      break;
+    case kNoteDownAck:
+      if (!note_wire_decode_ack(msg, len, &cmd.ack)) return;
+      cmd.kind = CmdKind::Ack;
+      break;
+    case kNoteDownTranscript:
+      if (!note_wire_decode_transcript(msg, len, &cmd.transcript)) return;
+      cmd.kind = CmdKind::Transcript;
+      break;
+    default:
+      return;
   }
 
   if (!lock()) return;
@@ -190,20 +183,20 @@ void note_link_tick() {
 
   if (have_cmd) {
     switch (cmd.kind) {
-    case CmdKind::GetChunk:
-      // The phone is pulling this note; stop offering it.
-      g_manifest_due = false;
-      handle_get_chunk(cmd.get);
-      break;
-    case CmdKind::Ack:
-      g_manifest_due = false;
-      handle_ack(cmd.ack);
-      break;
-    case CmdKind::Transcript:
-      handle_transcript(cmd.transcript);
-      break;
-    case CmdKind::None:
-      break;
+      case CmdKind::GetChunk:
+        // The phone is pulling this note; stop offering it.
+        g_manifest_due = false;
+        handle_get_chunk(cmd.get);
+        break;
+      case CmdKind::Ack:
+        g_manifest_due = false;
+        handle_ack(cmd.ack);
+        break;
+      case CmdKind::Transcript:
+        handle_transcript(cmd.transcript);
+        break;
+      case CmdKind::None:
+        break;
     }
   }
 

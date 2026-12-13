@@ -14,10 +14,10 @@ namespace app {
  * On the Pairing axis Prev and Next both toggle NavState::pairing_open (see
  * step_axis), and it renders app::paint_pairing() instead of the calendar. */
 enum class Axis {
-  Day,     // prev/next day
-  Events,  // scroll the day's event window up/down
-  Source,  // prev/next calendar
-  Pairing, // extends BLE advertising while selected; see ble_link_state()
+  Day,      // prev/next day
+  Events,   // scroll the day's event window up/down
+  Source,   // prev/next calendar
+  Pairing,  // extends BLE advertising while selected; see ble_link_state()
 };
 
 constexpr int AXIS_COUNT = 4;
@@ -27,7 +27,7 @@ constexpr int AXIS_COUNT = 4;
 struct NavState {
   int source_index;
   model::Date day;
-  int scroll; // Events-axis offset from the auto-centred window
+  int scroll;  // Events-axis offset from the auto-centred window
   Axis axis;
   // Whether a NEW bond may complete right now - advertising runs regardless
   bool pairing_open;
@@ -55,6 +55,6 @@ bool nav_settle(NavState &s, const NavBounds &b);
 /* Short token for the active axis, shown in the header ("DAY"/"EVT"/"SRC"). */
 const char *axis_hint(Axis a);
 
-} // namespace app
+}  // namespace app
 
-#endif // APP_NAV_H
+#endif  // APP_NAV_H

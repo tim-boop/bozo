@@ -11,8 +11,8 @@ namespace {
  * elsewhere show within minutes (it rides the 15-min background poll / hourly
  * timer wake). OTHER days expire slowly - past/future days rarely change, so
  * revisiting one is an instant hit rather than a re-fetch. */
-constexpr uint32_t kCacheTtlTodaySeconds = 300;       // 5 min
-constexpr uint32_t kCacheTtlOtherSeconds = 6u * 3600; // 6 h
+constexpr uint32_t kCacheTtlTodaySeconds = 300;        // 5 min
+constexpr uint32_t kCacheTtlOtherSeconds = 6u * 3600;  // 6 h
 
 /* Static storage - the sources live for the whole program, no allocation.
  *
@@ -36,11 +36,11 @@ BleSource g_cal1(0);
 BleSource g_cal2(1);
 CalendarSource *g_sources[] = {&g_cal1, &g_cal2};
 
-#endif // CAL_MOCK_SOURCE
+#endif  // CAL_MOCK_SOURCE
 
 constexpr size_t kSourceCount = sizeof(g_sources) / sizeof(g_sources[0]);
 
-} // namespace
+}  // namespace
 
 /* The mock sources need no setup; the BLE ones need the radio. */
 void registry_init() {
@@ -61,9 +61,8 @@ void registry_init() {
 size_t source_count() { return kSourceCount; }
 
 CalendarSource *source_at(size_t index) {
-  if (index >= kSourceCount)
-    return nullptr;
+  if (index >= kSourceCount) return nullptr;
   return g_sources[index];
 }
 
-} // namespace data
+}  // namespace data

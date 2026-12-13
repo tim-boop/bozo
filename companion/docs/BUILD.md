@@ -194,6 +194,40 @@ adb exec-out screencap -p > shot.png
 Compute screenshot tap coordinates from the current screen size; don't hard-code
 one device's.
 
+## README screenshots (the release path)
+
+`docs/readme/screen-*.png` are generated from the app's own components, in a
+headless browser, with synthetic data. No phone, emulator or APK:
+
+```bash
+cd companion
+npm ci
+npx playwright install chromium
+npm run screenshots
+```
+
+The run exports the web bundle with `EXPO_PUBLIC_SCREENSHOT_MODE=1`, which makes
+Metro swap the native-only modules for stubs, seeds AsyncStorage from
+[`tools/screens/fixtures.ts`](../tools/screens/fixtures.ts), pins the clock and
+captures at Pixel 7 metrics (412×915 dp at 2.625×).
+`npm run screenshots:check` compares without writing.
+
+The README hero is generated the same way, from the app's tokens and typefaces:
+
+```bash
+npm run hero
+npm run hero -- --check
+```
+
+The hero is a restyle of the original five-part banner, not a second Today
+screen; see [`tools/hero/README.md`](../tools/hero/README.md).
+
+**Everything in `fixtures.ts` is public the moment it lands.** Invent names,
+calendars, events and transcripts; use only `.example` domains; never copy from
+a device, a backup, git history or an old screenshot.
+
+`adb exec-out screencap` is for debugging a real device now, not for the README.
+
 ## Verifying a UI change actually shipped
 
 Metro's log tells you it rebuilt, but not *what*. To prove a specific edit reached

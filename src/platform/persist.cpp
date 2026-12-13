@@ -1,10 +1,9 @@
 #include "platform/persist.h"
 
-#include <esp_attr.h> // RTC_DATA_ATTR
-#include <stdlib.h>   // abs
-#include <string.h>   // strlen, memcpy
-
-#include <Preferences.h> // NVS-backed ledger backup (see persist_power_backup)
+#include <Preferences.h>  // NVS-backed ledger backup (see persist_power_backup)
+#include <esp_attr.h>     // RTC_DATA_ATTR
+#include <stdlib.h>       // abs
+#include <string.h>       // strlen, memcpy
 
 namespace platform {
 
@@ -24,7 +23,7 @@ struct DaySlot {
 
 struct State {
   uint32_t magic;
-  DaySlot cache[3]; // offline paging cache: viewed day-1, day, day+1
+  DaySlot cache[3];  // offline paging cache: viewed day-1, day, day+1
   uint8_t active_cal;
   model::Date active_day;
   uint32_t last_sync;
@@ -41,7 +40,7 @@ int days_between(const model::Date &a, const model::Date &b) {
   return abs(model::date_diff_days(a, b));
 }
 
-} // namespace
+}  // namespace
 
 bool persist_valid() { return g_state.magic == kMagic; }
 
@@ -69,8 +68,7 @@ void persist_save_offline_day(uint8_t cal, const model::Date &date,
       target = &s;
     }
   }
-  if (target == nullptr)
-    return;
+  if (target == nullptr) return;
 
   target->cal = cal;
   target->date = date;
@@ -78,13 +76,12 @@ void persist_save_offline_day(uint8_t cal, const model::Date &date,
   // it (fixed address) so they survive the reboot on the next wake.
   model::event_list_copy(target->events, events);
   target->used = true;
-  g_state.magic = kMagic; // any payload write marks the blob valid
+  g_state.magic = kMagic;  // any payload write marks the blob valid
 }
 
 bool persist_load_offline_day(uint8_t cal, const model::Date &date,
                               model::EventList &out) {
-  if (!persist_valid())
-    return false;
+  if (!persist_valid()) return false;
   for (const DaySlot &s : g_state.cache) {
     // Both keys must match. A date-only match belonging to another calendar is
     // a MISS, not a hit - serving it would paint one calendar's events under
@@ -99,9 +96,7 @@ bool persist_load_offline_day(uint8_t cal, const model::Date &date,
   return false;
 }
 
-uint8_t persist_active_cal() {
-  return persist_valid() ? g_state.active_cal : 0;
-}
+uint8_t persist_active_cal() { return persist_valid() ? g_state.active_cal : 0; }
 
 void persist_set_active_cal(uint8_t cal) {
   g_state.active_cal = cal;
@@ -109,8 +104,7 @@ void persist_set_active_cal(uint8_t cal) {
 }
 
 bool persist_active_day(model::Date *out) {
-  if (!persist_valid() || out == nullptr)
-    return false;
+  if (!persist_valid() || out == nullptr) return false;
   *out = g_state.active_day;
   return true;
 }
@@ -124,12 +118,11 @@ bool persist_batt_low() { return persist_valid() ? g_state.batt_low : false; }
 
 void persist_set_batt_low(bool low) {
   g_state.batt_low = low;
-  g_state.magic = kMagic; // a bare flag write still counts as valid state
+  g_state.magic = kMagic;  // a bare flag write still counts as valid state
 }
 
 bool persist_panel_state(PanelState *out) {
-  if (!persist_valid() || out == nullptr)
-    return false;
+  if (!persist_valid() || out == nullptr) return false;
   *out = g_state.panel;
   return true;
 }
@@ -147,13 +140,11 @@ void persist_panel_invalidate() {
   // Avoid a needless flash write when the mirror is already invalid; a stale
   // "valid" claim is the dangerous case.
   PanelState mirror;
-  if (!persist_panel_restore(&mirror) || mirror.valid)
-    persist_panel_backup(PanelState{});
+  if (!persist_panel_restore(&mirror) || mirror.valid) persist_panel_backup(PanelState{});
 }
 
 bool persist_power(PowerCounters *out) {
-  if (!persist_valid() || out == nullptr)
-    return false;
+  if (!persist_valid() || out == nullptr) return false;
   *out = g_state.power;
   return true;
 }
@@ -177,27 +168,24 @@ struct PanelMirror {
   uint32_t version;
   PanelState state;
 };
-} // namespace
+}  // namespace
 
 void persist_power_backup(const PowerCounters &counters) {
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/false))
-    return;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/false)) return;
   prefs.putBytes(kPowerKey, &counters, sizeof(counters));
   prefs.end();
 }
 
 bool persist_power_restore(PowerCounters *out) {
-  if (out == nullptr)
-    return false;
+  if (out == nullptr) return false;
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/true))
-    return false;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/true)) return false;
   // A size mismatch means the struct changed under an old backup; treat it as
   // absent rather than reinterpreting bytes that meant something else.
-  const bool ok = prefs.getBytesLength(kPowerKey) == sizeof(PowerCounters) &&
-                  prefs.getBytes(kPowerKey, out, sizeof(PowerCounters)) ==
-                      sizeof(PowerCounters);
+  const bool ok =
+      prefs.getBytesLength(kPowerKey) == sizeof(PowerCounters) &&
+      prefs.getBytes(kPowerKey, out, sizeof(PowerCounters)) == sizeof(PowerCounters);
   prefs.end();
   return ok;
 }
@@ -205,25 +193,20 @@ bool persist_power_restore(PowerCounters *out) {
 void persist_panel_backup(const PanelState &state) {
   PanelMirror mirror{kPanelMirrorVersion, state};
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/false))
-    return;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/false)) return;
   prefs.putBytes(kPanelKey, &mirror, sizeof(mirror));
   prefs.end();
 }
 
 bool persist_panel_restore(PanelState *out) {
-  if (out == nullptr)
-    return false;
+  if (out == nullptr) return false;
   PanelMirror mirror{};
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/true))
-    return false;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/true)) return false;
   const bool ok = prefs.getBytesLength(kPanelKey) == sizeof(mirror) &&
-                  prefs.getBytes(kPanelKey, &mirror, sizeof(mirror)) ==
-                      sizeof(mirror);
+                  prefs.getBytes(kPanelKey, &mirror, sizeof(mirror)) == sizeof(mirror);
   prefs.end();
-  if (!ok || mirror.version != kPanelMirrorVersion)
-    return false;
+  if (!ok || mirror.version != kPanelMirrorVersion) return false;
   *out = mirror.state;
   return true;
 }
@@ -231,27 +214,22 @@ bool persist_panel_restore(PanelState *out) {
 void persist_save_clock(uint32_t epoch) {
   // 0 is the "never synced" sentinel; persisting it would restore nothing and
   // only invite reading a cold boot as a real instant.
-  if (epoch == 0)
-    return;
+  if (epoch == 0) return;
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/false))
-    return;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/false)) return;
   prefs.putUInt(kClockKey, epoch);
   prefs.end();
 }
 
 bool persist_load_clock(uint32_t *out) {
-  if (out == nullptr)
-    return false;
+  if (out == nullptr) return false;
   Preferences prefs;
-  if (!prefs.begin(kPowerNs, /*readOnly=*/true))
-    return false;
+  if (!prefs.begin(kPowerNs, /*readOnly=*/true)) return false;
   const uint32_t epoch = prefs.getUInt(kClockKey, 0);
   prefs.end();
-  if (epoch == 0)
-    return false;
+  if (epoch == 0) return false;
   *out = epoch;
   return true;
 }
 
-} // namespace platform
+}  // namespace platform

@@ -1,5 +1,7 @@
-import { NoteWaveform } from '~/components/note-waveform';
-import { Screen, Section, SectionLabel } from '~/components/screen';
+import { NoteSheet } from '~/components/note-sheet';
+import { NotesHeatmap } from '~/components/notes-heatmap';
+import { Screen } from '~/components/screen';
+import { Status } from '~/components/status';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,24 +13,38 @@ import {
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
-import { Card } from '~/components/ui/card';
 import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';
 import { noteDayLabel, noteStamp } from '~/lib/format';
+import { bestStreak, countsByDay, currentStreak } from '~/lib/notes-history';
 import { cn } from '~/lib/utils';
+import { deliverNoteNow, resendNote, sweepTodoist } from '~/src/integrations/todoist/deliver';
+import { loadTodoistConfig, loadTodoistToken } from '~/src/integrations/todoist/store';
 import { retranscribeNote } from '~/src/notes/actions';
+import {
+  countsByDay as activityCountsByDay,
+  hasActivity,
+  type ActivityLedger,
+} from '~/src/notes/activity';
+import { loadActivity } from '~/src/notes/activity-store';
 import { isModelDownloaded, modelById } from '~/src/notes/asr/models';
 import { deleteNote, loadNotes } from '~/src/notes/store';
 import type { VoiceNote } from '~/src/notes/types';
 import { useDevice } from '~/src/state/device';
 import * as Clipboard from 'expo-clipboard';
-import {
-  setAudioModeAsync,
-  useAudioPlayer,
-  useAudioPlayerStatus,
-} from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Check, Copy, Trash2, X } from 'lucide-react-native';
+import {
+  AlertCircle,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  Copy,
+  ListTodo,
+  Trash2,
+  X,
+} from 'lucide-react-native';
 import * as React from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, View } from 'react-native';
 import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
@@ -60,28 +76,79 @@ function groupByDay(notes: VoiceNote[]): NoteGroup[] {
 }
 
 export default function NotesScreen() {
-  const { settings } = useDevice();
+  const { ready, settings } = useDevice();
   const router = useRouter();
   const [notes, setNotes] = React.useState<VoiceNote[]>([]);
-  const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [activity, setActivity] = React.useState<ActivityLedger | null>(null);
+  const [sheetNoteId, setSheetNoteId] = React.useState<string | null>(null);
   const [playingId, setPlayingId] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [sendingId, setSendingId] = React.useState<string | null>(null);
+  const [sendingBatch, setSendingBatch] = React.useState(false);
+  const [todoistReady, setTodoistReady] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [copied, setCopied] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
-  /* Null until the first read, so the warning cannot flash on launch while the
-   * settings document is still loading. */
+  /* Null until the first read, so a missing model cannot flash during boot. */
   const [hasModel, setHasModel] = React.useState<boolean | null>(null);
   const player = useAudioPlayer();
   const playerStatus = useAudioPlayerStatus(player);
 
   const groups = React.useMemo(() => groupByDay(notes), [notes]);
+  /* An empty ledger is not a finished year: fall back to the notes so a lost or
+   * never-seeded ledger cannot blank the chart while notes still exist. */
+  const counts = React.useMemo(
+    () =>
+      activity && hasActivity(activity)
+        ? new Map(Object.entries(activityCountsByDay(activity)))
+        : countsByDay(notes),
+    [activity, notes]
+  );
+  const streak = React.useMemo(() => currentStreak(counts), [counts]);
+  const best = React.useMemo(() => bestStreak(counts), [counts]);
+  const todayCount = React.useMemo(
+    () => notes.filter((n) => noteDayLabel(n.createdAtEpoch) === 'Today').length,
+    [notes]
+  );
+  const summary = React.useMemo(() => {
+    if (notes.length === 0) return 'No notes yet; hold Button B to record one.';
+    const today = notes.filter((n) => noteDayLabel(n.createdAtEpoch) === 'Today');
+    if (today.length > 0) {
+      return `${today.length} ${today.length === 1 ? 'note' : 'notes'} today, the latest at ${
+        noteStamp(today[0]!.createdAtEpoch).time
+      }.`;
+    }
+    const last = notes[0]!;
+    return `Last note ${noteDayLabel(last.createdAtEpoch)} at ${noteStamp(last.createdAtEpoch).time}.`;
+  }, [notes]);
+
+  const sheetNote = React.useMemo(
+    () => notes.find((note) => note.id === sheetNoteId) ?? null,
+    [notes, sheetNoteId]
+  );
+  const sheetDuration = sheetNote ? Math.max(0, sheetNote.durationMs / 1000) : 0;
+  const sheetElapsed = sheetNote && playingId === sheetNote.id ? playerStatus.currentTime : 0;
+  const sheetProgress =
+    sheetNote && playingId === sheetNote.id && sheetDuration > 0
+      ? Math.min(1, Math.max(0, sheetElapsed / sheetDuration))
+      : 0;
+
   const selecting = selected.length > 0;
   const picked = React.useMemo(() => new Set(selected), [selected]);
   /* Display order, not tap order: a copied batch should read the way the page reads. */
   const selectedNotes = React.useMemo(
     () => notes.filter((note) => picked.has(note.id)),
-    [notes, picked],
+    [notes, picked]
+  );
+  const sendableSelected = React.useMemo(
+    () =>
+      selectedNotes.filter(
+        (note) =>
+          note.status === 'ready' &&
+          note.transcript.trim().length > 0 &&
+          (note.todoist?.status !== 'sent' || note.todoist.audio?.status === 'failed')
+      ),
+    [selectedNotes]
   );
 
   React.useEffect(() => {
@@ -91,15 +158,13 @@ export default function NotesScreen() {
     });
   }, []);
 
-  /* One player, so a finished note rewinds and forgets itself: leaving the line at
-   * the end would make the next tap look like it did nothing. Pause before the
-   * seek - playWhenReady survives the end, so seeking on its own replays the note. */
+  /* One player: pause before seeking, or playWhenReady replays the finished note.
+   * The sheet stays open so it can be replayed. */
   React.useEffect(() => {
     if (!playerStatus.didJustFinish) return;
     player.pause();
     void player.seekTo(0);
     setPlayingId(null);
-    setActiveId(null);
   }, [player, playerStatus.didJustFinish]);
 
   /* Back leaves the picker before it leaves the screen. */
@@ -113,25 +178,38 @@ export default function NotesScreen() {
   }, [selecting]);
 
   const reload = React.useCallback(async () => {
-    setNotes(await loadNotes());
+    const nextNotes = await loadNotes();
+    const nextActivity = await loadActivity();
+    setNotes(nextNotes);
+    setActivity(nextActivity);
   }, []);
 
-  /* The model can change elsewhere now, so it is re-read on focus and on the same
-   * timer as the notes rather than trusted from a mount-time read. */
+  /* The model can change in Settings while this screen is in the stack. */
   const readModel = React.useCallback(() => {
+    if (!ready) return;
     const model = modelById(settings.asrModelId);
     setHasModel(model !== null && model.kind !== 'stub' && isModelDownloaded(model.id));
-  }, [settings.asrModelId]);
+  }, [ready, settings.asrModelId]);
 
   useFocusEffect(
     React.useCallback(() => {
       let alive = true;
       const run = async () => {
-        const next = await loadNotes();
-        if (alive) setNotes(next);
+        const nextNotes = await loadNotes();
+        const nextActivity = await loadActivity();
+        if (alive) {
+          setNotes(nextNotes);
+          setActivity(nextActivity);
+        }
       };
       readModel();
       void run();
+      void Promise.all([loadTodoistConfig(), loadTodoistToken()]).then(([config, token]) => {
+        if (alive) setTodoistReady(!!config && !!token);
+      });
+      /* Once per arrival, not every poll: a refused token must not become a
+       * request every five seconds. */
+      void sweepTodoist().then(run, run);
       const timer = setInterval(() => {
         readModel();
         void run();
@@ -141,30 +219,42 @@ export default function NotesScreen() {
         clearInterval(timer);
         player.pause();
         setPlayingId(null);
-        setActiveId(null);
+        setSheetNoteId(null);
         setSelected([]);
       };
-    }, [player, readModel]),
+    }, [player, readModel])
   );
 
-  /* The note that was tapped opens its band and plays; tapping it again pauses and
-   * leaves the band where it is, because the position is the thing worth keeping. */
-  const togglePlay = (note: VoiceNote) => {
-    setActiveId(note.id);
-    if (playingId === note.id) {
-      if (playerStatus.playing) player.pause();
-      else player.play();
-      return;
-    }
+  const openSheet = (note: VoiceNote) => {
+    setSheetNoteId(note.id);
     player.replace({ uri: note.wavUri });
     player.play();
     setPlayingId(note.id);
   };
 
+  const toggleSheetPlay = () => {
+    if (!sheetNote) return;
+    if (playingId === sheetNote.id) {
+      if (playerStatus.playing) player.pause();
+      else player.play();
+      return;
+    }
+    player.replace({ uri: sheetNote.wavUri });
+    player.play();
+    setPlayingId(sheetNote.id);
+  };
+
+  const closeSheet = React.useCallback(() => {
+    player.pause();
+    void player.seekTo(0);
+    setPlayingId(null);
+    setSheetNoteId(null);
+  }, [player]);
+
   const startSelecting = (note: VoiceNote) => {
     player.pause();
     setPlayingId(null);
-    setActiveId(null);
+    setSheetNoteId(null);
     setCopied(false);
     setSelected([note.id]);
   };
@@ -172,9 +262,7 @@ export default function NotesScreen() {
   const toggleSelected = (note: VoiceNote) => {
     setCopied(false);
     setSelected((current) =>
-      current.includes(note.id)
-        ? current.filter((id) => id !== note.id)
-        : [...current, note.id],
+      current.includes(note.id) ? current.filter((id) => id !== note.id) : [...current, note.id]
     );
   };
 
@@ -187,7 +275,7 @@ export default function NotesScreen() {
     await Clipboard.setStringAsync(text);
     setCopied(true);
     AccessibilityInfo.announceForAccessibility(
-      selectedNotes.length === 1 ? 'Copied' : `Copied ${selectedNotes.length} notes`,
+      selectedNotes.length === 1 ? 'Copied' : `Copied ${selectedNotes.length} notes`
     );
     setTimeout(() => setCopied(false), COPIED_MS);
   };
@@ -196,9 +284,53 @@ export default function NotesScreen() {
     setBusyId(note.id);
     try {
       await retranscribeNote(note.id);
+      await sweepTodoist();
       await reload();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const sendNow = async (note: VoiceNote) => {
+    setSendingId(note.id);
+    try {
+      await deliverNoteNow(note.id);
+      await reload();
+    } catch {
+      // The note's own delivery state is the report; a write failure is not.
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  const resendNow = async (note: VoiceNote) => {
+    setSendingId(note.id);
+    try {
+      await resendNote(note.id);
+      await reload();
+    } catch {
+      // A failed resend leaves the note's own state as the report.
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  const sendSelected = async () => {
+    if (!todoistReady || sendableSelected.length === 0) return;
+
+    setSendingBatch(true);
+    try {
+      for (const note of sendableSelected) {
+        try {
+          await deliverNoteNow(note.id);
+        } catch {
+          // One bad note must not stop the batch.
+        }
+      }
+      await reload();
+    } finally {
+      setSendingBatch(false);
+      setSelected([]);
     }
   };
 
@@ -208,7 +340,7 @@ export default function NotesScreen() {
     setSelected([]);
     player.pause();
     setPlayingId(null);
-    setActiveId(null);
+    setSheetNoteId(null);
     for (const id of ids) await deleteNote(id);
     await reload();
   };
@@ -222,122 +354,146 @@ export default function NotesScreen() {
       void retranscribe(note);
       return;
     }
-    togglePlay(note);
-  };
-
-  const progressOf = (note: VoiceNote): number => {
-    if (playingId !== note.id || !(playerStatus.duration > 0)) return 0;
-    return playerStatus.currentTime / playerStatus.duration;
+    openSheet(note);
   };
 
   return (
-    <Screen
-      title="Notes"
-      titleElement={
-        selecting ? (
-          <SelectionBar
-            count={selected.length}
-            copied={copied}
-            onCancel={() => setSelected([])}
-            onCopy={() => void copySelected()}
-            onDelete={() => setConfirming(true)}
-          />
-        ) : undefined
-      }
-      onRefresh={reload}>
-      {hasModel === false ? (
-        <Section>
-          <Card className="gap-0 rounded-lg border border-border bg-card p-4">
-            <View className="flex-row items-center gap-3">
-              <View className="flex-1">
-                <Text className="font-mono-md text-sm text-foreground">
-                  No transcription model
-                </Text>
-                <Text className="mt-1 font-mono text-xs leading-5 text-muted-foreground">
-                  Notes fall back to the built-in test engine until you pick one.
-                </Text>
-              </View>
-              <Button
-                variant="outline"
+    <>
+      <Screen
+        title="Notes"
+        sub={selecting ? undefined : summary}
+        titleElement={
+          selecting ? (
+            <SelectionBar
+              count={selected.length}
+              sendableCount={sendableSelected.length}
+              copied={copied}
+              sending={sendingBatch}
+              canSend={todoistReady && sendableSelected.length > 0}
+              onCancel={() => setSelected([])}
+              onSend={() => void sendSelected()}
+              onCopy={() => void copySelected()}
+              onDelete={() => setConfirming(true)}
+            />
+          ) : undefined
+        }
+        onRefresh={reload}>
+        {!selecting ? (
+          <View className="gap-3 px-[18px]">
+            {hasModel === false ? (
+              <Pressable
                 onPress={() => router.push('/settings/transcription')}
-                className="h-9 rounded-md border-border px-4">
-                <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-                  Set up
+                accessibilityRole="button"
+                accessibilityLabel="No transcription model. Open transcription settings."
+                className="flex-row items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                <View className="min-w-0 flex-1">
+                  <Status tone="warn">No transcription model</Status>
+                  <Text className="mt-1 font-sans text-xs leading-5 text-muted-foreground">
+                    Notes use the built-in test engine. Tap to download one.
+                  </Text>
+                </View>
+                <Icon as={ChevronRight} size={13} className="text-dim" />
+              </Pressable>
+            ) : null}
+
+            <View className="flex-row items-end gap-6">
+              <View>
+                <Text className="font-display text-[32px] leading-[34px] text-pop">{streak}</Text>
+                <Text className="mt-1 font-sans text-xs text-muted-foreground">Day streak</Text>
+              </View>
+              <View>
+                <Text className="font-display text-[32px] leading-[34px] text-foreground">
+                  {best}
                 </Text>
-              </Button>
+                <Text className="mt-1 font-sans text-xs text-muted-foreground">Best run</Text>
+              </View>
+              <Text className="ml-auto pb-1 text-right font-mono text-xs text-dim">
+                {todayCount} today
+              </Text>
             </View>
-          </Card>
-        </Section>
+
+            <NotesHeatmap counts={counts} streak={streak} best={best} />
+          </View>
+        ) : null}
+
+        {notes.length === 0 ? (
+          <View className="px-[18px]">
+            <View className="rounded-lg border border-border bg-card px-3 py-4">
+              <Text className="font-sans text-sm leading-5 text-muted-foreground">
+                Hold Button B on your display to record one. It appears here after the next
+                connection, with the transcript already sent back to the panel.
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View className="gap-3">
+            {groups.map((group) => (
+              <View key={group.label} className="px-[18px]">
+                <View className="mb-1 flex-row items-baseline justify-between">
+                  <Text className="font-sans-sb text-xs text-muted-foreground">{group.label}</Text>
+                  <Text className="font-mono text-[10.5px] text-dim">{group.notes.length}</Text>
+                </View>
+                <View>
+                  {group.notes.map((note, index) => (
+                    <NoteRow
+                      key={note.id}
+                      note={note}
+                      first={index === 0}
+                      selecting={selecting}
+                      selected={picked.has(note.id)}
+                      busy={busyId === note.id}
+                      onPress={() => onPressNote(note)}
+                      onSelect={() => startSelecting(note)}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <AlertDialog
+          open={confirming}
+          onOpenChange={(open) => {
+            if (!open) setConfirming(false);
+          }}>
+          <AlertDialogContent className="rounded-lg border-border bg-card">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-sans-sb text-lg text-foreground">
+                {selected.length === 1 ? 'Delete this note?' : `Delete ${selected.length} notes?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="font-sans text-sm text-muted-foreground">
+                You cannot recover deleted notes.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="rounded-md border-border">
+                <Text className="font-sans-md text-sm">Cancel</Text>
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="rounded-md bg-destructive"
+                onPress={() => void removeSelected()}>
+                <Text className="font-sans-md text-sm text-destructive-foreground">Delete</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </Screen>
+
+      {sheetNote ? (
+        <NoteSheet
+          note={sheetNote}
+          playing={playingId === sheetNote.id && playerStatus.playing}
+          progress={sheetProgress}
+          onTogglePlay={toggleSheetPlay}
+          onClose={closeSheet}
+          sending={sendingId === sheetNote.id}
+          onSend={() => void sendNow(sheetNote)}
+          onResend={() => void resendNow(sheetNote)}
+          canSendToTodoist={todoistReady}
+        />
       ) : null}
-
-      {notes.length === 0 ? (
-        <Section>
-          <Text className="font-mono text-sm leading-5 text-muted-foreground">
-            Hold Button B on your display to record one. It appears here after the
-            next connection, with the transcript already sent back to the panel. Tap
-            a note to play it, hold one to select it for copying or deleting.
-          </Text>
-        </Section>
-      ) : (
-        <View className="gap-5">
-          {groups.map((group) => (
-            <View key={group.label} className="px-6">
-              <View className="mb-2 flex-row items-baseline justify-between">
-                <SectionLabel>{group.label}</SectionLabel>
-                <Text className="font-mono text-xs text-muted-foreground">
-                  {group.notes.length}
-                </Text>
-              </View>
-
-              <View className="overflow-hidden rounded-lg border border-border">
-                {group.notes.map((note, index) => (
-                  <NoteRow
-                    key={note.id}
-                    note={note}
-                    first={index === 0}
-                    selecting={selecting}
-                    selected={picked.has(note.id)}
-                    active={!selecting && activeId === note.id}
-                    playing={playingId === note.id && playerStatus.playing}
-                    progress={progressOf(note)}
-                    busy={busyId === note.id}
-                    onPress={() => onPressNote(note)}
-                    onSelect={() => startSelecting(note)}
-                  />
-                ))}
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-
-      <AlertDialog
-        open={confirming}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(false);
-        }}>
-        <AlertDialogContent className="rounded-lg border-border bg-card">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-mono-bd text-lg text-foreground">
-              {selected.length === 1
-                ? 'Are you sure you want to delete?'
-                : `Are you sure you want to delete ${selected.length} notes?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="font-mono text-sm text-muted-foreground">
-              You cannot recover deleted notes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-md border-border">
-              <Text className="font-mono-md text-sm">Cancel</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction className="rounded-md bg-pop" onPress={() => void removeSelected()}>
-              <Text className="font-mono-md text-sm text-pop-foreground">Delete</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Screen>
+    </>
   );
 }
 
@@ -345,14 +501,22 @@ export default function NotesScreen() {
  * place a title came from is the place the user is already looking at. */
 function SelectionBar({
   count,
+  sendableCount,
   copied,
+  sending,
+  canSend,
   onCancel,
+  onSend,
   onCopy,
   onDelete,
 }: {
   count: number;
+  sendableCount: number;
   copied: boolean;
+  sending: boolean;
+  canSend: boolean;
   onCancel: () => void;
+  onSend: () => void;
   onCopy: () => void;
   onDelete: () => void;
 }) {
@@ -367,12 +531,26 @@ function SelectionBar({
         <Icon as={X} size={16} className="text-foreground" />
       </Button>
 
-      <Text className="font-mono-md text-xs uppercase tracking-label text-foreground">
-        {copied ? 'Copied' : `${count} selected`}
+      <Text className="font-sans-md text-sm text-foreground">
+        {sending ? 'Sending…' : copied ? 'Copied' : `${count} selected`}
       </Text>
 
       <View className="flex-1" />
 
+      <Button
+        variant="ghost"
+        size="icon"
+        accessibilityLabel={`Send ${sendableCount} notes to Todoist`}
+        accessibilityHint="Sends notes that are not already in Todoist"
+        disabled={!canSend || sending}
+        onPress={onSend}
+        className="h-9 w-9">
+        <Icon
+          as={ListTodo}
+          size={16}
+          className={cn('text-foreground', (!canSend || sending) && 'opacity-50')}
+        />
+      </Button>
       <Button
         variant="ghost"
         size="icon"
@@ -393,18 +571,13 @@ function SelectionBar({
   );
 }
 
-/* One note: when it was said, what was said, and - only while it is the open note -
- * the recording. Tap plays and opens the band; hold starts a selection, because the
- * row carries no other control and a menu nobody can see is worse than a mode. A
- * note whose transcription failed has nothing to read, so its tap retries instead. */
+/* One note: when it was said and what was said. Tap opens the sheet; hold starts
+ * a selection. A failed transcription retries on tap. */
 function NoteRow({
   note,
   first,
   selecting,
   selected,
-  active,
-  playing,
-  progress,
   busy,
   onPress,
   onSelect,
@@ -413,9 +586,6 @@ function NoteRow({
   first: boolean;
   selecting: boolean;
   selected: boolean;
-  active: boolean;
-  playing: boolean;
-  progress: number;
   busy: boolean;
   onPress: () => void;
   onSelect: () => void;
@@ -424,9 +594,24 @@ function NoteRow({
   const failed = note.status === 'error';
   const transcribing = note.status === 'transcribing';
   const text = note.transcript.trim();
+  const delivery = note.todoist;
+  const deliveryPhrase =
+    delivery?.status === 'sent'
+      ? delivery.audio
+        ? delivery.audio.status === 'attached'
+          ? 'Sent to Todoist with audio.'
+          : delivery.audio.status === 'failed'
+            ? 'Sent to Todoist; audio not attached.'
+            : 'Sent to Todoist; attaching audio.'
+        : 'Sent to Todoist.'
+      : delivery?.status === 'failed'
+        ? 'Not sent to Todoist.'
+        : delivery
+          ? 'Waiting to send to Todoist.'
+          : '';
 
   const body = failed
-    ? 'Transcription failed — tap to try again'
+    ? 'Transcription failed, tap to try again'
     : busy
       ? 'Trying again…'
       : transcribing
@@ -447,43 +632,56 @@ function NoteRow({
         delayLongPress={400}
         accessibilityRole={selecting ? 'checkbox' : 'button'}
         accessibilityState={selecting ? { checked: selected } : undefined}
-        accessibilityLabel={`${stamp.time}. ${body}`}
+        accessibilityLabel={`${stamp.time}. ${body}${deliveryPhrase ? ` ${deliveryPhrase}` : ''}`}
         accessibilityHint={
-          selecting ? 'Adds this note to the selection' : 'Plays the note. Hold to select notes.'
+          selecting
+            ? 'Adds this note to the selection'
+            : 'Opens the note player. Hold to select notes.'
         }
         style={({ pressed }) => (pressed ? { opacity: 0.55 } : undefined)}
         className={cn(
-          'flex-row gap-2.5 px-3 py-3',
+          'flex-row items-center gap-2 py-2.5',
           selected && 'bg-secondary',
-          !first && 'border-t border-border',
+          !first && 'border-t border-border'
         )}>
-        <View className="w-11">
+        <View className="w-[46px]">
           {selecting ? (
-            <View className="items-center pt-0.5">
-              {selected ? (
-                <Icon as={Check} size={15} className="text-foreground" />
-              ) : null}
+            <View className="items-center">
+              {selected ? <Icon as={Check} size={15} className="text-foreground" /> : null}
             </View>
           ) : (
-            <Text className="pt-0.5 font-mono text-xs text-muted-foreground">
-              {stamp.time}
-            </Text>
+            <Text className="font-mono text-xs text-dim">{stamp.time}</Text>
           )}
         </View>
 
-        <View className="flex-1">
-          <Text className={cn('font-mono text-sm leading-5', tone)}>{body}</Text>
-          {active ? (
-            <View className="pt-2">
-              <NoteWaveform
-                peaks={note.peaks ?? []}
-                playing={playing}
-                progress={progress}
-                height={16}
-              />
-            </View>
-          ) : null}
+        <View className="min-w-0 flex-1">
+          <Text className={cn('font-sans text-sm leading-[18px]', tone)}>{body}</Text>
         </View>
+
+        {delivery ? (
+          <Icon
+            as={
+              delivery.status === 'sent'
+                ? CircleCheck
+                : delivery.status === 'failed'
+                  ? AlertCircle
+                  : Clock3
+            }
+            size={12}
+            className={
+              delivery.status === 'sent'
+                ? 'text-success'
+                : delivery.status === 'failed'
+                  ? 'text-destructive'
+                  : 'text-dim'
+            }
+          />
+        ) : null}
+        {failed ? (
+          <Icon as={AlertCircle} size={12} className="text-destructive" />
+        ) : (
+          <Icon as={ChevronRight} size={12} className="text-dim" />
+        )}
       </Pressable>
     </Animated.View>
   );

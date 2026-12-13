@@ -5,9 +5,21 @@ import '../global.css';
 import '~/src/ble/link-task';
 
 import { SplashOverlay } from '~/components/splash';
+import { TabDock } from '~/components/tab-dock';
 import { AccentProvider, useAccent } from '~/lib/accent';
 import { NAV } from '~/lib/nav-colors';
 import { DeviceProvider, useDevice } from '~/src/state/device';
+import {
+  Fraunces_400Regular,
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+} from '@expo-google-fonts/fraunces';
+import {
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+  InstrumentSans_700Bold,
+} from '@expo-google-fonts/instrument-sans';
 import {
   JetBrainsMono_400Regular,
   JetBrainsMono_500Medium,
@@ -17,7 +29,7 @@ import {
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { CalendarDays, Mic, Settings, Layers } from 'lucide-react-native';
+import { CalendarDays, Layers, Mic, Settings } from 'lucide-react-native';
 import { colorScheme, useColorScheme } from 'nativewind';
 import { PortalHost } from '@rn-primitives/portal';
 import * as React from 'react';
@@ -25,16 +37,23 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-/* Dark is the default here, not light. The device is a white panel; the app is
- * its inverse, and a mustard pop is at its best on near-black. */
+/* Ink is the default here, not Paper. The device is a white panel; the app is
+ * its inverse, and a mustard pop is at its best on true black. */
 colorScheme.set('dark');
 
-// The native splash shows the same plain mark; hold it until the font is in,
-// or the handoff would flash the word in system sans.
+// The native splash shows the same plain mark; hold it until the fonts are in,
+// or the handoff would flash the words in system sans.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [loaded, fontError] = useFonts({
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_600SemiBold,
+    InstrumentSans_700Bold,
+    Fraunces_400Regular,
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
     JetBrainsMono_400Regular,
     JetBrainsMono_500Medium,
     JetBrainsMono_700Bold,
@@ -54,7 +73,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         {/* Settings outside the accent provider, because the accent IS a setting. */}
         <DeviceProvider>
-          {/* The shell holds off until the font is ready: a flash of system sans
+          {/* The shell holds off until the fonts are ready: a flash of system sans
               is the most visible break in a type-led design. */}
           {ready ? <Shell /> : <View className="flex-1 bg-background" />}
         </DeviceProvider>
@@ -76,6 +95,10 @@ function Shell() {
   const { settings, update } = useDevice();
   const isDark = scheme === 'dark';
 
+  React.useEffect(() => {
+    colorScheme.set(settings.theme);
+  }, [settings.theme]);
+
   return (
     <AccentProvider
       isDark={isDark}
@@ -94,44 +117,46 @@ function TabShell({ isDark }: { isDark: boolean }) {
 
   return (
     <Tabs
+      tabBar={(props) => <TabDock {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: c.bg },
         tabBarActiveTintColor: accent.swatch,
         tabBarInactiveTintColor: c.muted,
+        tabBarShowLabel: false,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
-          backgroundColor: c.bg,
-          borderTopColor: c.border,
-          borderTopWidth: 1,
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
           elevation: 0,
-          // Without the inset the labels sit underneath the gesture bar on a
-          // Pixel - the bar is drawn over the tab bar, not above it.
-          height: 58 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: insets.bottom,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'JetBrainsMono_500Medium',
-          fontSize: 10,
-          letterSpacing: 0.6,
-          textTransform: 'uppercase',
+          height: 82 + insets.bottom,
         },
       }}>
       <Tabs.Screen
         name="index"
-        options={{ title: 'Today', tabBarIcon: ({ color }) => <CalendarDays color={color} size={18} /> }}
+        options={{
+          title: 'Today',
+          tabBarIcon: ({ color }) => <CalendarDays color={color} size={20} />,
+        }}
       />
       <Tabs.Screen
         name="notes"
-        options={{ title: 'Notes', tabBarIcon: ({ color }) => <Mic color={color} size={18} /> }}
+        options={{ title: 'Notes', tabBarIcon: ({ color }) => <Mic color={color} size={20} /> }}
       />
       <Tabs.Screen
         name="slots"
-        options={{ title: 'Slots', tabBarIcon: ({ color }) => <Layers color={color} size={18} /> }}
+        options={{ title: 'Slots', tabBarIcon: ({ color }) => <Layers color={color} size={20} /> }}
       />
       <Tabs.Screen
         name="settings"
-        options={{ title: 'Settings', tabBarIcon: ({ color }) => <Settings color={color} size={18} /> }}
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color }) => <Settings color={color} size={20} />,
+        }}
       />
       {/* The OAuth landing route. `href: null` keeps it out of the tab bar - it is a
           destination for the browser, not for a person. Without the route declared

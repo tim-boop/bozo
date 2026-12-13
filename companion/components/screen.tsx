@@ -1,100 +1,141 @@
+import { HatchedHeading } from '~/components/hatched-heading';
+import { Wordmark } from '~/components/wordmark';
 import { Icon } from '~/components/ui/icon';
 import { Text } from '~/components/ui/text';
 import { useAccent } from '~/lib/accent';
 import { cn } from '~/lib/utils';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-/* Page chrome, composed from registry primitives rather than replacing them.
- * Every screen is: an eyebrow, a title, and a stack of sections. Keeping that in
- * one place is what stops four screens from drifting into four layouts. */
+/* Page chrome. Today opens with the drawn bozo wordmark; every other page opens
+ * with its name in the same hatched mono at 34px. Today's subhead is the date. */
 export function Screen({
-  eyebrow,
   title,
+  sub,
   titleElement,
+  today,
   children,
   refreshing,
   onRefresh,
   back,
+  backLabel,
+  backTo,
 }: {
-  /* Optional: a screen whose title says everything (the app's own name, "Set up
-   * calendars") has nothing left for an eyebrow to add, and a line of metadata
-   * above a title purely because the component has a slot for one is exactly the
-   * filler this app is trying not to have. */
-  eyebrow?: string;
   title: string;
-  /* Replaces the rendered title with artwork - the Today screen's wordmark -
-   * while `title` still stands in as the accessible name. Every other screen
-   * leaves this unset and gets the plain text-display title. */
+  /* A real fact, not a slogan: "3 notes today, the latest at 8:52a." */
+  sub?: string;
+  /* Replaces the header with a mode bar (the Notes selection bar). */
   titleElement?: React.ReactNode;
+  /* Today's header is the drawn bozo wordmark; every other page uses its name. */
+  today?: boolean;
   children: React.ReactNode;
-  /* Pull-to-refresh, when the screen has something to refresh. Deliberately part of
-   * Screen rather than bolted onto each page: the gesture means the same thing
-   * everywhere (go and ask the device), so it should look and sit the same too. */
   refreshing?: boolean;
   onRefresh?: () => void | Promise<unknown>;
   /* The one pushed-screen affordance: the stack header stays hidden so a title is
    * never said twice, and Android's hardware back is the only other way out. */
   back?: boolean;
+  /* What the back row calls the place it returns to, and where to go when there
+   * is no stack to pop (a deep link). */
+  backLabel?: string;
+  backTo?: string;
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useAccent();
   const router = useRouter();
+  const reduce = useReducedMotion();
+  const progress = useSharedValue(back ? 1 : 0);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (back) return;
+      if (reduce) {
+        progress.value = 1;
+        return;
+      }
+      progress.value = 0;
+      progress.value = withTiming(1, {
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
+      });
+      return () => {
+        progress.value = 0;
+      };
+    }, [back, progress, reduce])
+  );
+
+  const pageStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 10 }],
+  }));
+
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: 48 }}
+      contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: 112 + insets.bottom }}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
           <RefreshControl
             refreshing={refreshing ?? false}
             onRefresh={() => void onRefresh()}
-            // RefreshControl takes colour props, not classNames - same exception
-            // lib/nav-colors.ts exists for. The spinner is the one place the pop
-            // colour appears without meaning "current event".
             colors={[accent.swatch]}
             tintColor={accent.swatch}
+            progressViewOffset={insets.top}
           />
         ) : undefined
       }
       showsVerticalScrollIndicator={false}>
-      <View className="px-6">
-        {back ? (
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="Back to settings"
-            className="-ml-1 mb-3 flex-row items-center gap-1 self-start py-1 pr-3">
-            <Icon as={ChevronLeft} size={15} className="text-muted-foreground" />
-            <Text className="font-mono-md text-xs uppercase tracking-label text-muted-foreground">
-              Settings
-            </Text>
-          </Pressable>
-        ) : null}
-        {eyebrow ? <SectionLabel>{eyebrow}</SectionLabel> : null}
-        {titleElement ? (
-          <View
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            className={eyebrow ? 'mt-2' : undefined}>
-            {titleElement}
-          </View>
-        ) : (
-          <Text className={`font-mono-bd text-display text-foreground${eyebrow ? ' mt-2' : ''}`}>
-            {title}
-          </Text>
-        )}
-      </View>
-      <View className="mt-8 gap-8">{children}</View>
+      <Animated.View style={pageStyle}>
+        <View className="px-[18px]">
+          {back ? (
+            <Pressable
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace(backTo ?? '/settings')
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Back to ${backLabel ?? 'settings'}`}
+              className="-ml-1 mb-2 flex-row items-center gap-1 self-start py-1 pr-3">
+              <Icon as={ChevronLeft} size={13} className="text-muted-foreground" />
+              <Text className="font-sans-md text-xs text-muted-foreground">
+                {backLabel ?? 'Settings'}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {titleElement ? (
+            <View accessibilityRole="header" accessibilityLabel={title} className="min-w-0">
+              {titleElement}
+            </View>
+          ) : (
+            <View>
+              <View accessibilityRole="header" accessibilityLabel={title}>
+                {today ? <Wordmark height={72} /> : <HatchedHeading word={title} fontSize={34} />}
+              </View>
+              {sub ? (
+                <Text className="mt-1 font-sans text-sm leading-[18px] text-muted-foreground">
+                  {sub}
+                </Text>
+              ) : null}
+            </View>
+          )}
+        </View>
+        <View className="mt-4 gap-3">{children}</View>
+      </Animated.View>
     </ScrollView>
   );
 }
 
-/* Uppercase mono at 11px with the tracking opened up. The only label style in the
- * app - if a heading needs to be louder than this, it is a title, not a label. */
+/* The small heading over a group of rows. */
 export function SectionLabel({
   children,
   className,
@@ -103,13 +144,7 @@ export function SectionLabel({
   className?: string;
 }) {
   return (
-    <Text
-      className={cn(
-        'font-mono-md text-xs uppercase tracking-label text-muted-foreground',
-        className
-      )}>
-      {children}
-    </Text>
+    <Text className={cn('font-sans-sb text-xs text-muted-foreground', className)}>{children}</Text>
   );
 }
 
@@ -123,7 +158,7 @@ export function Section({
   className?: string;
 }) {
   return (
-    <View className={cn('gap-3 px-6', className)}>
+    <View className={cn('gap-2 px-[18px]', className)}>
       {label ? <SectionLabel>{label}</SectionLabel> : null}
       {children}
     </View>

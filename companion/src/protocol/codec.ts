@@ -56,9 +56,7 @@ export function windowByteLength(win: DayWindow): number {
 
 export function encodeWindow(win: DayWindow): Uint8Array {
   if (win.days.length > MAX_DAYS_PER_WINDOW) {
-    throw new ProtocolError(
-      `window has ${win.days.length} days, max ${MAX_DAYS_PER_WINDOW}`,
-    );
+    throw new ProtocolError(`window has ${win.days.length} days, max ${MAX_DAYS_PER_WINDOW}`);
   }
   if (win.slot >= MAX_SLOTS) throw new ProtocolError(`slot ${win.slot} out of range`);
   const size = windowByteLength(win);
@@ -341,7 +339,7 @@ export function decodeDigest(buf: Uint8Array): DeviceDigest {
   const count = buf[2];
   if (buf.length < DIGEST_HEADER + count * 4) throw new ProtocolError('digest truncated');
   const signatures = Array.from({ length: count }, (_, i) =>
-    view.getUint32(DIGEST_HEADER + i * 4, true),
+    view.getUint32(DIGEST_HEADER + i * 4, true)
   );
   return {
     slot: buf[1],

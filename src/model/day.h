@@ -42,6 +42,6 @@ Window window_for(const EventList &day, int current, int scroll);
  * the nav layer can clamp. When the day fits on screen both are 0. */
 void scroll_bounds(const EventList &day, int current, int *lo, int *hi);
 
-} // namespace model
+}  // namespace model
 
-#endif // MODEL_DAY_H
+#endif  // MODEL_DAY_H

@@ -13,14 +13,14 @@ function Checkbox({
   iconClassName,
   ...props
 }: React.ComponentProps<typeof CheckboxPrimitive.Root> & {
-    checkedClassName?: string;
-    indicatorClassName?: string;
-    iconClassName?: string;
-  }) {
+  checkedClassName?: string;
+  indicatorClassName?: string;
+  iconClassName?: string;
+}) {
   return (
     <CheckboxPrimitive.Root
       className={cn(
-'border-input dark:bg-input/30 size-4 shrink-0 rounded-[4px] border ',
+        'border-input dark:bg-input/30 size-4 shrink-0 rounded-[4px] border ',
         Platform.select({
           web: 'focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive peer cursor-default outline-none transition-shadow focus-visible:ring-[3px] disabled:cursor-not-allowed',
           native: 'overflow-hidden',
@@ -36,7 +36,7 @@ function Checkbox({
         <Icon
           as={Check}
           size={12}
-          strokeWidth={Platform.OS === 'web'? 2.5 : 3.5}
+          strokeWidth={Platform.OS === 'web' ? 2.5 : 3.5}
           className={cn('text-primary-foreground', iconClassName)}
         />
       </CheckboxPrimitive.Indicator>

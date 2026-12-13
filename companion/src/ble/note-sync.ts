@@ -45,6 +45,9 @@ export interface NotePullerOptions {
   chunkTimeoutMs?: number;
   /** Unix seconds. Only used when both the manifest and header carry epoch 0. */
   now?: () => number;
+  /** Fired after a transcript is stored. Fire-and-forget: an integration must
+   *  never delay the panel's transcript reply. */
+  onTranscribed?: (noteId: string) => void;
 }
 
 interface Waiter {
@@ -66,6 +69,7 @@ export class NotePuller implements NoteSync {
   private log: SyncLog;
   private chunkTimeoutMs: number;
   private now: () => number;
+  private onTranscribed?: (noteId: string) => void;
 
   private rx = new Reassembler();
   private waiters: Waiter[] = [];
@@ -79,6 +83,7 @@ export class NotePuller implements NoteSync {
     this.log = opts.log ?? (() => {});
     this.chunkTimeoutMs = opts.chunkTimeoutMs ?? 5000;
     this.now = opts.now ?? (() => Math.floor(Date.now() / 1000));
+    this.onTranscribed = opts.onTranscribed;
   }
 
   handleNotification(char: string, value: Uint8Array): void {
@@ -159,7 +164,9 @@ export class NotePuller implements NoteSync {
       const want = Math.min(NOTE_CHUNK_MAX_DATA, total - offset);
       const chunk = await this.requestChunk(manifest.noteId, offset, want);
       if (chunk.noteId !== manifest.noteId || chunk.offset !== offset) {
-        throw new Error(`chunk ${chunk.noteId}@${chunk.offset}, wanted ${manifest.noteId}@${offset}`);
+        throw new Error(
+          `chunk ${chunk.noteId}@${chunk.offset}, wanted ${manifest.noteId}@${offset}`
+        );
       }
       if (chunk.data.length === 0 || chunk.data.length > want) {
         throw new Error(`chunk ${offset} carried ${chunk.data.length} of ${want} bytes`);
@@ -203,8 +210,10 @@ export class NotePuller implements NoteSync {
 
   private async transcribe(note: VoiceNote): Promise<void> {
     const started = Date.now();
+    let text: string;
+
     try {
-      const text = await this.asr.transcribeWav(note.wavUri, note.durationMs);
+      text = await this.asr.transcribeWav(note.wavUri, note.durationMs);
       const inferenceMs = Date.now() - started;
       await this.sink.updateNote(note.id, {
         transcript: text,
@@ -212,11 +221,6 @@ export class NotePuller implements NoteSync {
         modelId: this.asr.id,
         inferenceMs,
       });
-      await this.sendTranscript(
-        note.deviceNoteId,
-        text.trim() ? NoteTranscriptStatus.Ok : NoteTranscriptStatus.Empty,
-        text,
-      );
     } catch (err) {
       this.log(`note ${note.deviceNoteId} transcription failed: ${messages(err)}`);
       await this.sink.updateNote(note.id, {
@@ -230,13 +234,27 @@ export class NotePuller implements NoteSync {
         // The note is safely on the phone; the panel keeps waiting out its timeout.
         this.log(`note ${note.deviceNoteId} transcript not sent: ${messages(sendErr)}`);
       }
+      return;
+    }
+
+    try {
+      await this.sendTranscript(
+        note.deviceNoteId,
+        text.trim() ? NoteTranscriptStatus.Ok : NoteTranscriptStatus.Empty,
+        text
+      );
+    } catch (err) {
+      // The transcript is on the phone; a failed BLE reply must not mark it error.
+      this.log(`note ${note.deviceNoteId} transcript not sent: ${messages(err)}`);
+    } finally {
+      this.onTranscribed?.(note.id);
     }
   }
 
   private async sendTranscript(
     noteId: number,
     status: NoteTranscriptStatus,
-    text: string,
+    text: string
   ): Promise<void> {
     const message: NoteTranscript = { noteId, status, text };
     await this.write(encodeNoteTranscript(message));
@@ -251,11 +269,7 @@ export class NotePuller implements NoteSync {
     waiter.resolve(chunk);
   }
 
-  private async requestChunk(
-    noteId: number,
-    offset: number,
-    maxLen: number,
-  ): Promise<NoteChunk> {
+  private async requestChunk(noteId: number, offset: number, maxLen: number): Promise<NoteChunk> {
     let last: unknown = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {

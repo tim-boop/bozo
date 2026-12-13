@@ -44,7 +44,10 @@ export type BlePermission = 'granted' | 'denied' | 'blocked';
 
 const scanPermissions = (): Permission[] =>
   Number(Platform.Version) >= 31
-    ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+    ? [
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+      ]
     : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
 
 /* 'blocked' is a one-shot signal. Android reports "don't ask again" in the same
@@ -56,7 +59,9 @@ export async function ensureBlePermission(): Promise<BlePermission> {
   const granted = await PermissionsAndroid.requestMultiple(wanted);
   const results = wanted.map((p) => granted[p]);
   if (results.every((r) => r === PermissionsAndroid.RESULTS.GRANTED)) return 'granted';
-  return results.some((r) => r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? 'blocked' : 'denied';
+  return results.some((r) => r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN)
+    ? 'blocked'
+    : 'denied';
 }
 
 /** The standing link reconnects by known id and never scans, so only CONNECT gates
@@ -148,11 +153,14 @@ export class BlePlxTransport implements BleTransport {
 
       bt.startDeviceScan([SERVICE_UUID], { allowDuplicates: false }, (err, dev) => {
         if (err) {
-          return finish(null, new Error(
-            err.errorCode === BleErrorCode.LocationServicesDisabled
-              ? 'Location is off. Android 11 and older need it on to scan for Bluetooth.'
-              : err.message,
-          ));
+          return finish(
+            null,
+            new Error(
+              err.errorCode === BleErrorCode.LocationServicesDisabled
+                ? 'Location is off. Android 11 and older need it on to scan for Bluetooth.'
+                : err.message
+            )
+          );
         }
         if (!dev) return;
         const found: FoundDevice = { id: dev.id, name: dev.name ?? dev.localName, rssi: dev.rssi };
@@ -223,19 +231,15 @@ export class BlePlxTransport implements BleTransport {
   async subscribe(handler: NotifyHandler): Promise<() => void> {
     const dev = this.requireDevice();
     for (const uuid of [CHAR_DIGEST, CHAR_REQUEST, CHAR_STATUS, CHAR_NOTE_UP]) {
-      const sub = dev.monitorCharacteristicForService(
-        SERVICE_UUID,
-        uuid,
-        (err, char) => {
-          if (err) {
-            // A disconnect while monitoring surfaces here. Not fatal on its own -
-            // the sync's own writes will fail next and carry the real story.
-            this.log(`notify ${short(uuid)} stopped: ${err.message}`);
-            return;
-          }
-          if (char?.value) handler(uuid, toBytes(char.value));
-        },
-      );
+      const sub = dev.monitorCharacteristicForService(SERVICE_UUID, uuid, (err, char) => {
+        if (err) {
+          // A disconnect while monitoring surfaces here. Not fatal on its own -
+          // the sync's own writes will fail next and carry the real story.
+          this.log(`notify ${short(uuid)} stopped: ${err.message}`);
+          return;
+        }
+        if (char?.value) handler(uuid, toBytes(char.value));
+      });
       this.subs.push(sub);
     }
     return () => {
@@ -250,11 +254,7 @@ export class BlePlxTransport implements BleTransport {
    * flow control. */
   async writeFrame(charUuid: string, frame: Uint8Array): Promise<void> {
     const dev = this.requireDevice();
-    await dev.writeCharacteristicWithResponseForService(
-      SERVICE_UUID,
-      charUuid,
-      toB64(frame),
-    );
+    await dev.writeCharacteristicWithResponseForService(SERVICE_UUID, charUuid, toB64(frame));
   }
 
   async disconnect(): Promise<void> {
@@ -299,7 +299,7 @@ export interface BleScanProblem {
  * phone's radio up. */
 export function scanForDevices(
   onFound: (d: FoundDevice) => void,
-  onError?: (problem: BleScanProblem) => void,
+  onError?: (problem: BleScanProblem) => void
 ): () => void {
   const bt = bleManager();
   let stopped = false;

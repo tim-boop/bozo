@@ -41,8 +41,12 @@ def parse(lines):
         m = LEDGER.search(line)
         if m:
             d = {k: m.group(k) for k in ("tag", "up", "awake", "duty")}
-            d.update({k: int(m.group(k)) for k in
-                      ("boots", "cold", "timer", "btn", "radio", "light", "paints")})
+            d.update(
+                {
+                    k: int(m.group(k))
+                    for k in ("boots", "cold", "timer", "btn", "radio", "light", "paints")
+                }
+            )
             d["duty"] = float(d["duty"])
             d["up_s"] = parse_duration(d["up"])
             d["awake_s"] = parse_duration(d["awake"])
@@ -73,31 +77,43 @@ def warnings_for(last, extras):
     awake_s = last.get("awake_s") or 0
 
     if up_s > 90 * 60 and last["timer"] == 0:
-        out.append("NOT SLEEPING: over 90 min of uptime and zero timer wakes. The "
-                   "hourly deep sleep never happened -- check g_on_usb (a gauge "
-                   "reading of -1 or a cell above the USB threshold keeps the "
-                   "board always-on).")
+        out.append(
+            "NOT SLEEPING: over 90 min of uptime and zero timer wakes. The "
+            "hourly deep sleep never happened -- check g_on_usb (a gauge "
+            "reading of -1 or a cell above the USB threshold keeps the "
+            "board always-on)."
+        )
     if up_s > 10 * 60 and last["duty"] > 20.0:
-        out.append(f"DUTY CYCLE {last['duty']:.1f}%: the board is awake for most of "
-                   "its life. Expect well under 1% once the activity window and the "
-                   "wake cadence are behaving.")
+        out.append(
+            f"DUTY CYCLE {last['duty']:.1f}%: the board is awake for most of "
+            "its life. Expect well under 1% once the activity window and the "
+            "wake cadence are behaving."
+        )
     if awake_s > 60 and last["radio"] > 0.5 * awake_s:
-        out.append(f"RADIO UP {last['radio']}s of {awake_s}s awake: the radio is "
-                   "staying on far past the sync that needed it.")
+        out.append(
+            f"RADIO UP {last['radio']}s of {awake_s}s awake: the radio is "
+            "staying on far past the sync that needed it."
+        )
     if awake_s > 120 and last["light"] == 0:
-        out.append("LIGHT SLEEP NEVER ENTERED: the active window is spinning at "
-                   "160MHz. Check the gates in app::idle_light_sleep() -- a USB "
-                   "host being enumerated disables it by design.")
+        out.append(
+            "LIGHT SLEEP NEVER ENTERED: the active window is spinning at "
+            "160MHz. Check the gates in app::idle_light_sleep() -- a USB "
+            "host being enumerated disables it by design."
+        )
     if extras["wakes"]:
         bad = [mv for _, mv, _ in extras["wakes"] if mv < 0]
         if bad:
-            out.append(f"BATTERY GAUGE returned -1 on {len(bad)} boot(s): no usable "
-                       "ADC reading, so low-battery protection is blind.")
+            out.append(
+                f"BATTERY GAUGE returned -1 on {len(bad)} boot(s): no usable "
+                "ADC reading, so low-battery protection is blind."
+            )
         forced_usb = [c for c, mv, usb in extras["wakes"] if usb and 0 <= mv < 4250]
         if forced_usb:
-            out.append(f"usb=1 while the cell read below the 4250mV backstop on "
-                       f"{len(forced_usb)} boot(s): a USB host was enumerated. "
-                       "Expected on the bench; on battery it would block sleep.")
+            out.append(
+                f"usb=1 while the cell read below the 4250mV backstop on "
+                f"{len(forced_usb)} boot(s): a USB host was enumerated. "
+                "Expected on the bench; on battery it would block sleep."
+            )
     return out
 
 
@@ -111,8 +127,10 @@ def main():
         samples, extras = parse(sys.stdin)
 
     if not samples:
-        print("No [ledger] lines found. Is this a log from a build that includes\n"
-              "app/power_ledger, and did it get far enough to print a boot line?")
+        print(
+            "No [ledger] lines found. Is this a log from a build that includes\n"
+            "app/power_ledger, and did it get far enough to print a boot line?"
+        )
         return 1
 
     last = samples[-1]
@@ -122,18 +140,24 @@ def main():
     print(f"samples: {len(samples)} ledger line(s), last tagged '{last['tag']}'")
     print(f"window:  {last['up']} of accumulated wall time")
     print()
-    print(f"  boots         {last['boots']}  (cold {last['cold']}, "
-          f"timer {last['timer']}, button {last['btn']})")
+    print(
+        f"  boots         {last['boots']}  (cold {last['cold']}, "
+        f"timer {last['timer']}, button {last['btn']})"
+    )
     print(f"  awake         {last['awake']}  ({last['duty']:.2f}% duty cycle)")
     print(f"  radio on      {last['radio']}s")
     print(f"  light sleep   {last['light']}s")
     print(f"  paints        {last['paints']}")
     if "ma" in last:
-        print(f"  estimated     {last['ma']:.2f}mA avg  ->  ~{last['days']:.1f} days "
-              f"on {last['cell']:.0f}mAh")
+        print(
+            f"  estimated     {last['ma']:.2f}mA avg  ->  ~{last['days']:.1f} days "
+            f"on {last['cell']:.0f}mAh"
+        )
     else:
-        print("  estimated     n/a (device clock was never synced, so there is no "
-              "wall-clock reference)")
+        print(
+            "  estimated     n/a (device clock was never synced, so there is no "
+            "wall-clock reference)"
+        )
 
     if up_h >= 0.05:
         print()
@@ -146,12 +170,16 @@ def main():
     if extras["sleeps"]:
         n = len(extras["sleeps"])
         print()
-        print(f"deep sleeps entered: {n} "
-              f"(shortest {min(extras['sleeps'])}s, longest {max(extras['sleeps'])}s)")
+        print(
+            f"deep sleeps entered: {n} "
+            f"(shortest {min(extras['sleeps'])}s, longest {max(extras['sleeps'])}s)"
+        )
         short = [s for s in extras["sleeps"] if s < 900]
         if short:
-            print(f"  of which {len(short)} were under 15 min "
-                  "(event-boundary early wakes, or a CAL_SLEEP_TEST build)")
+            print(
+                f"  of which {len(short)} were under 15 min "
+                "(event-boundary early wakes, or a CAL_SLEEP_TEST build)"
+            )
     if extras["radio_offs"]:
         print(f"radio explicitly stopped: {extras['radio_offs']} time(s)")
 

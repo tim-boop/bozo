@@ -96,8 +96,8 @@ void screen_render_pairing(const PairingViewModel &vm) {
   lv_obj_center(badge);
 
   build_spine(scr, vm.date_label);
-  build_statusbar(scr, vm.mode_flag, vm.source_flag,
-                  STATUSBAR_PAIR_MODE_BODY_MAX_W, STATUSBAR_PAIR_SRC_MAX_W);
+  build_statusbar(scr, vm.mode_flag, vm.source_flag, STATUSBAR_PAIR_MODE_BODY_MAX_W,
+                  STATUSBAR_PAIR_SRC_MAX_W);
 }
 
 void screen_message(const char *text) {

@@ -23,8 +23,7 @@ namespace ui {
  * wider and passes STATUSBAR_PAIR_MODE_BODY_MAX_W / STATUSBAR_PAIR_SRC_MAX_W
  * instead - see theme.h. */
 void build_statusbar(lv_obj_t *parent, const char *mode, const char *source,
-                     int32_t mode_max_w = 0,
-                     int32_t src_max_w = STATUSBAR_SRC_MAX_W);
+                     int32_t mode_max_w = 0, int32_t src_max_w = STATUSBAR_SRC_MAX_W);
 
 }  // namespace ui
 

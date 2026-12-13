@@ -11,11 +11,7 @@
  * a credential in a second store. The refresh token - the thing actually worth
  * protecting - is in the Keystore, via src/store/accounts.ts. */
 
-import {
-  GoogleAuthError,
-  refreshAccessToken,
-  type TokenResponse,
-} from './google-api.ts';
+import { GoogleAuthError, refreshAccessToken, type TokenResponse } from './google-api.ts';
 import { loadGoogleClientId } from '../store/google-client.ts';
 import {
   deleteRefreshToken,

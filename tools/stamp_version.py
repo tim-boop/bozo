@@ -5,6 +5,7 @@ PlatformIO runs this before every build (extra_scripts in platformio.ini), so th
 firmware reports the tag it was built from instead of a literal to remember. It
 also runs directly, for testing: `python3 tools/stamp_version.py`.
 """
+
 import os
 import re
 import subprocess
@@ -22,8 +23,7 @@ FALLBACK = "0.0.0"
 
 def git(*args):
     try:
-        done = subprocess.run(["git", *args], cwd=PROJECT_DIR,
-                              capture_output=True, text=True)
+        done = subprocess.run(["git", *args], cwd=PROJECT_DIR, capture_output=True, text=True)
     except OSError:
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""
@@ -32,7 +32,8 @@ def git(*args):
 def describe():
     """`v1.2.3` on a tag, `v1.2.3-4-gabc1234[-dirty]` off it, empty with no git."""
     return os.environ.get("BOZO_VERSION", "").strip() or git(
-        "describe", "--tags", "--dirty", "--always")
+        "describe", "--tags", "--dirty", "--always"
+    )
 
 
 def parse(desc):

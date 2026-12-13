@@ -11,7 +11,7 @@ namespace platform {
  * midnight. `minutes` feeds model::current_index() to pick the "NOW" event. */
 struct Now {
   model::Date date;
-  int minutes; // 0..1439
+  int minutes;  // 0..1439
 };
 
 /* Returns the current instant, read from the system clock
@@ -47,6 +47,6 @@ void clock_apply_offset(int tz_offset_min);
  * matters - a never-synced clock must not read as "1970, so ages ago". */
 uint32_t clock_epoch();
 
-} // namespace platform
+}  // namespace platform
 
-#endif // PLATFORM_CLOCK_H
+#endif  // PLATFORM_CLOCK_H

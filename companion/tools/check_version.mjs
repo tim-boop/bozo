@@ -34,7 +34,7 @@ if (!semver) {
   if (app.android?.versionCode !== versionCode) {
     problems.push(
       `android.versionCode is ${app.android?.versionCode}, must be ${versionCode} ` +
-        `for ${app.version} (major*10000 + minor*100 + patch)`,
+        `for ${app.version} (major*10000 + minor*100 + patch)`
     );
   }
 }

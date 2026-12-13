@@ -12,8 +12,20 @@ export function hhmm(startMin: number): string {
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-                'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 export function weekdayOf(d: CalDate): string {
   return WEEKDAYS[new Date(d.year, d.month - 1, d.day).getDay()];
@@ -59,10 +71,7 @@ export function agoEpoch(epoch: number | undefined | null): string {
  * the panel's own spelling - "10:30a", no leading zero. Two runs, no separator
  * glyph: the card sets them apart with type, not punctuation. The caller uppercases
  * the label; returning it in sentence case keeps this function readable. */
-export function noteStamp(
-  epochSec: number,
-  now = new Date()
-): { label: string; time: string } {
+export function noteStamp(epochSec: number, now = new Date()): { label: string; time: string } {
   const d = new Date(epochSec * 1000);
   return { label: noteDay(d, now), time: noteClock(d) };
 }
@@ -79,7 +88,7 @@ function noteDay(d: Date, now: Date): string {
   const days = Math.round((midnight(now) - midnight(d)) / 86_400_000);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  if (days > 1 && days < 7) return WEEKDAYS[d.getDay()]!.slice(0, 3);
+  if (days > 1 && days < 7) return WEEKDAYS[d.getDay()]!;
   return `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
 }
 

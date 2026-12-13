@@ -26,7 +26,7 @@ export async function readWindow(
   reader: CalendarReader,
   slot: number,
   from: CalDate,
-  dayCount: number,
+  dayCount: number
 ): Promise<DayWindow> {
   const perDay = await reader.readRange(slot, from, dayCount);
   const days: CalDay[] = [];
@@ -44,7 +44,7 @@ export async function readWindow(
 /** A reader backed by a fixture, for tests and for UI work with no account. */
 export function fixtureReader(
   byDate: Record<string, CalEvent[]>,
-  perSlot?: Record<number, Record<string, CalEvent[]>>,
+  perSlot?: Record<number, Record<string, CalEvent[]>>
 ): CalendarReader {
   return {
     async readRange(slot, from, dayCount) {

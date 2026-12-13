@@ -17,130 +17,57 @@
  * black on white (see global.css). Fidelity that matters is the geometry and
  * the scale; fidelity that does not is the finish.
  *
- * Two deliberate departures from docs/STYLE.md, both because this is a drawing
+ * Two deliberate departures from ../../DESIGN.md, both because this is a drawing
  * of a physical object rather than app chrome: it is hand-composed rather than
  * taken from the registry, and its sizes are panel pixels and millimetres rather
  * than the app's five type sizes. No hex appears here either way.
  */
 
-import { GAP_MM as HATCH_GAP_MM, WEIGHT as HATCH_WEIGHT } from '~/components/hatch-weight';
+import { WEIGHT as HATCH_WEIGHT } from '~/components/hatch-weight';
 import { mm } from '~/components/mm';
+import {
+  ARROW_W,
+  BAR_AREA_H,
+  BAR_MARGIN_V,
+  BAR_PAD_H,
+  BAR_SEG_H,
+  BODY_PAD_HOR,
+  BODY_PAD_VER,
+  FONT_SMALL,
+  FONT_UI,
+  LINE,
+  LIST_LEFT,
+  MM_BEZEL_SIDE,
+  MM_BEZEL_TOP,
+  MM_BODY_H,
+  MM_BODY_W,
+  MM_BTN_H,
+  MM_BTN_MIDS,
+  MM_BTN_W,
+  MM_GLASS,
+  MM_HATCH_GAP,
+  MM_LIP,
+  MM_RADIUS,
+  NOW_PAD_HOR,
+  NOW_ROW_HEIGHT,
+  PANEL,
+  ROW_GAP,
+  ROW_HEIGHT,
+  SPINE_MARGIN,
+  SPINE_THICKNESS,
+  SRC_MAX_W,
+  SUMMARY_ROW_HEIGHT,
+  TIME_COL_W,
+  TIME_TITLE_GAP,
+  currentIndex,
+  time12,
+  windowFor,
+  type PanelDay,
+} from '~/components/panel-geometry';
 import { Text } from '~/components/ui/text';
 import type { CalEvent } from '~/src/protocol/types';
 import * as React from 'react';
 import { StyleSheet, View } from 'react-native';
-
-/* ---- the case, in millimetres ------------------------------------------- */
-/* Waveshare ESP32-C6-ePaper-1.54, from the product dimension drawing:
- * 39.80 x 53.00 body on an R4.50 corner, 27.80 x 27.80 of active glass, 14.30
- * of chin below it. The side bezels and the top follow from those three. */
-const MM_BODY_W = 39.8;
-const MM_BODY_H = 53.0;
-const MM_RADIUS = 4.5;
-const MM_GLASS = 27.8;
-const MM_CHIN = 14.3;
-const MM_BEZEL_SIDE = (MM_BODY_W - MM_GLASS) / 2; // 6.00
-const MM_BEZEL_TOP = MM_BODY_H - MM_GLASS - MM_CHIN; // 10.90
-
-/* PWR and BOOT, on the right-hand edge. Positions are centres measured down from
- * the top of the body, off the same drawing's side view. */
-const MM_BTN_W = 1.1;
-const MM_BTN_H = 4.4;
-const MM_BTN_MIDS = [31.0, 41.0];
-
-/* Hatching on the housing, at the spacing a section view would use. It is what
- * makes the drawing read as a drawing rather than a rounded rectangle someone
- * forgot to fill, and it stops at the glass - which is the point, since the two
- * are different materials and the whole job here is telling them apart.
- * Shared with wordmark.tsx via hatch-weight.ts, so the logo's own hatching
- * can't drift away from this. */
-const MM_HATCH_GAP = HATCH_GAP_MM;
-
-/* The screen sits in a lowered pocket, not flush with the case - there is a
- * visible ledge all the way round it. Drawn as the housing's hatching stopping at
- * the pocket's edge: hatched face, plain ledge, then the screen. Three surfaces,
- * three treatments, which is how a section view says "this part is below that
- * one" without any shading at all. Read off the product render rather than
- * dimensioned, so it is a shape rather than a measurement. */
-const MM_LIP = 1.8;
-
-/* Every outline in the drawing is this thick - the body, the pocket and the
- * screen alike. A drawing whose line weights disagree reads as a mistake.
- * Fixed, independent of HATCH_WEIGHT - a derived ratio was tried and the
- * ratio picked was wrong, so this no longer moves when the hatch weight is
- * tuned. */
-const LINE = 1;
-
-/* ---- the screen, in panel pixels, from src/ui/theme.h -------------------- */
-const PANEL = 200;
-const SPINE_MARGIN = 3;
-const SPINE_THICKNESS = 20; // == NOW_ROW_HEIGHT
-const LIST_LEFT = SPINE_MARGIN + SPINE_THICKNESS + SPINE_MARGIN;
-const BODY_PAD_HOR = 8;
-const BODY_PAD_VER = 2;
-const ROW_HEIGHT = 16;
-const ROW_GAP = 1;
-const NOW_ROW_HEIGHT = 20;
-const NOW_PAD_HOR = 6;
-const TIME_COL_W = 32;
-const TIME_TITLE_GAP = 5;
-const SUMMARY_ROW_HEIGHT = 10;
-const BAR_SEG_H = 13;
-const BAR_MARGIN_V = 1;
-const BAR_AREA_H = BAR_SEG_H + 2 * BAR_MARGIN_V;
-const BAR_PAD_H = 5;
-const ARROW_W = 7; // STATUSBAR_ARROW_W
-/* STATUSBAR_SRC_MAX_W, evaluated: the source flag renders user data (a slot
- * name) and is right-aligned, so without a cap it grows over the mode flag. */
-const SRC_MAX_W = PANEL - BODY_PAD_HOR - (LIST_LEFT + BODY_PAD_HOR) - 40 - 4;
-const FONT_UI = 14;
-const FONT_SMALL = 8;
-
-/* ---- model::MAX_VISIBLE / LEAD_PAST, from src/model/day.h ---------------- */
-const MAX_VISIBLE = 9;
-const LEAD_PAST = 2;
-
-export interface PanelDay {
-  /** "TUESDAY 22 JUL" - see model::date_spine_label. */
-  dateLabel: string;
-  events: CalEvent[];
-  /** Minutes since midnight, or -1 when the viewed day is not today. */
-  nowMin: number;
-  /** The mode flag, bottom-left. "DAY" / "EVT" / "SRC". */
-  modeFlag: string;
-  /** The source flag, bottom-right: the slot's name, or a SYNC / ERR badge. */
-  sourceFlag: string;
-  /** Drawn in place of the whole list when there is nothing to draw. */
-  placeholder?: string;
-}
-
-/** Mirrors model::window_for with no manual scroll. */
-function windowFor(count: number, current: number) {
-  if (count <= MAX_VISIBLE) return { start: 0, count, earlier: 0, later: 0 };
-  const maxStart = count - MAX_VISIBLE;
-  const pivot = current >= 0 ? current : 0;
-  const start = Math.min(Math.max(pivot - LEAD_PAST, 0), maxStart);
-  return { start, count: MAX_VISIBLE, earlier: start, later: count - (start + MAX_VISIBLE) };
-}
-
-/** Mirrors model::current_index. */
-function currentIndex(events: CalEvent[], nowMin: number): number {
-  if (nowMin < 0) return -1;
-  let found = -1;
-  for (const [i, e] of events.entries()) {
-    if (e.startMin <= nowMin) found = i;
-    else break;
-  }
-  return found;
-}
-
-/** Mirrors ui/widgets/event_row.cpp's format_time12: "9:00a" / "12:30p". */
-function time12(startMin: number): string {
-  const h24 = Math.floor(startMin / 60) % 24;
-  const m = startMin % 60;
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(m).padStart(2, '0')}${h24 < 12 ? 'a' : 'p'}`;
-}
 
 /**
  * The board, life size.
@@ -298,7 +225,7 @@ function PanelFace({ size, day }: { size: number; day: PanelDay }) {
         }}>
         <Text
           numberOfLines={1}
-          className="font-mono text-background"
+          className="font-tech text-background"
           style={{
             width: u(spineHeight),
             textAlign: 'center',
@@ -384,7 +311,7 @@ function Row({ event, now, u }: { event: CalEvent; now: boolean; u: Scale }) {
   const time = (
     <Text
       numberOfLines={1}
-      className="font-mono text-foreground"
+      className="font-tech text-foreground"
       style={{
         width: u(TIME_COL_W),
         textAlign: 'right',
@@ -406,7 +333,7 @@ function Row({ event, now, u }: { event: CalEvent; now: boolean; u: Scale }) {
         }}>
         <Text
           numberOfLines={1}
-          className="flex-1 font-mono text-foreground"
+          className="flex-1 font-tech text-foreground"
           style={{ fontSize: u(FONT_UI), lineHeight: u(FONT_UI + 2) }}>
           {event.title}
         </Text>
@@ -434,7 +361,7 @@ function Row({ event, now, u }: { event: CalEvent; now: boolean; u: Scale }) {
         }}>
         <Text
           numberOfLines={1}
-          className="font-mono text-background"
+          className="font-tech text-background"
           style={{
             fontSize: u(FONT_UI),
             lineHeight: u(FONT_UI + 2),
@@ -452,7 +379,7 @@ function Indicator({ text, u }: { text: string; u: Scale }) {
   return (
     <Text
       numberOfLines={1}
-      className="font-mono text-foreground"
+      className="font-tech text-foreground"
       style={{
         height: u(SUMMARY_ROW_HEIGHT),
         fontSize: u(FONT_SMALL),
@@ -476,7 +403,7 @@ function FlagBody({ text, maxWidth, u }: { text: string; maxWidth?: number; u: S
       }}>
       <Text
         numberOfLines={1}
-        className="font-mono text-background"
+        className="font-tech text-background"
         style={{
           fontSize: u(FONT_SMALL),
           lineHeight: u(FONT_SMALL + 2),

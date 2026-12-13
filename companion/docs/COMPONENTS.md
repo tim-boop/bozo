@@ -4,7 +4,7 @@ The rule, in one line: **never hand-write a UI component.** Search the registry,
 then reach for the named package, then compose. Re-implementing a primitive is the
 one thing that will make this app look generated.
 
-See [STYLE.md](STYLE.md) for how they should look once installed.
+See [DESIGN.md](../../DESIGN.md) for how they should look once installed.
 
 ---
 
@@ -38,9 +38,10 @@ Settings hub needed four identical rows. It is not a Button — a nav row's hit
 target is the whole card width and its content is two different type roles. Keep
 it the only one; if a fifth shape appears, install a component instead.
 
-`components/note-waveform.tsx` is the other drawing, alongside `panel-glyph`: bars,
-a playhead and a play glyph, composed from `View`s and one `Icon` because the
-registry has no waveform and the shape is the audio, not a control.
+`components/note-sparkline.tsx` is the other drawing, alongside `panel-glyph`: one
+`react-native-svg` path, an accent clip for the played portion and a playhead dot.
+`components/note-sheet.tsx` wraps it in the note player: a paper sheet over the
+dimmed list, with the transcript and one transport line.
 
 ## Adding more
 
@@ -87,7 +88,7 @@ Things that cost time to discover:
 - **`Select` wants objects:** `defaultValue={{ value, label }}` and
   `<SelectItem value=… label=… >`. A bare string silently renders empty.
 - **`font-bold` alone does nothing.** Weights are separate families — `font-mono`
-  / `font-med` / `font-bold`. See STYLE.md §4.
+  / `font-med` / `font-bold`. See DESIGN.md, Typography.
 - **`className` on RN components** needs `nativewind-env.d.ts` with
   `/// <reference types="nativewind/types" />`. Without it, ~40 phantom type
   errors.
@@ -98,10 +99,10 @@ Re-apply these if you re-add a component with `--overwrite`, or the app quietly
 regresses. Every one was found by running on a physical device — none of them
 fail a typecheck.
 
-1. **Shadows stripped — 37 utilities across 14 files.** STYLE.md §2 forbids them;
+1. **Shadows stripped — 37 utilities across 14 files.** DESIGN.md, Shape and depth forbids them;
    on Android they map to real elevation.  `shadow-none` was preserved.
-2. **`text.tsx` base has `font-mono` added.** Without it, every component that
-   doesn't name a family renders in the platform sans instead of JetBrains Mono.
+2. **`text.tsx` base has `font-sans` set.** The page defaults to Instrument Sans;
+   name `font-mono` for data and `font-display` for the Notes stats and transcript.
 3. **`native-only-animated-view.tsx` ref types.** Upstream types the ref as
    `RefAttributes<typeof Animated.View>` — the component class rather than its
    instance — which fails variance under the installed reanimated. Changed to

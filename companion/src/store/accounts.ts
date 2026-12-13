@@ -79,7 +79,7 @@ export async function upsertAccount(account: GoogleAccount): Promise<GoogleAccou
 /** Patch one account's stored fields. Returns the new list so a caller can setState. */
 export async function patchAccount(
   id: string,
-  patch: Partial<GoogleAccount>,
+  patch: Partial<GoogleAccount>
 ): Promise<GoogleAccount[]> {
   const list = await loadAccounts();
   const next = list.map((a) => (a.id === id ? { ...a, ...patch } : a));

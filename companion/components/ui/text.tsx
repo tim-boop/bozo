@@ -6,9 +6,8 @@ import { Platform, Text as RNText, type Role } from 'react-native';
 
 const textVariants = cva(
   cn(
-    // LOCAL: font-mono added so every component inherits JetBrains Mono.
-    // Without it the registry default is the platform sans. See docs/STYLE.md.
-    'text-foreground text-base font-mono',
+    // LOCAL: Instrument Sans is the page's voice. font-tech is the masthead exception.
+    'text-foreground text-base font-sans',
     Platform.select({
       web: 'select-text',
     })

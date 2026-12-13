@@ -1,6 +1,6 @@
 /* Every colour here references a CSS variable from global.css. A literal hex in
- * this file is a colour that cannot follow light/dark or the pop swap, which is
- * how palettes rot. Don't add one. */
+ * this file is a colour that cannot follow Paper/Ink or the pop swap. Don't add
+ * one. */
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
@@ -17,54 +17,76 @@ module.exports = {
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
         popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
         primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
-        secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
+        secondary: {
+          DEFAULT: 'hsl(var(--secondary))',
+          foreground: 'hsl(var(--secondary-foreground))',
+        },
         muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
         accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
-        destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
+        success: 'hsl(var(--success))',
+        dim: 'hsl(var(--dim))',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+
+        /* The heatmap's five steps. The current day is heat-4. */
+        heat: {
+          0: 'hsl(var(--heat-0))',
+          1: 'hsl(var(--heat-1))',
+          2: 'hsl(var(--heat-2))',
+          3: 'hsl(var(--heat-3))',
+          4: 'hsl(var(--heat-4))',
+        },
 
         /* The board's outline in components/panel-glyph.tsx. Its screen uses
          * the page's own background/foreground - see global.css. */
         panel: { case: 'hsl(var(--panel-case))' },
       },
       borderRadius: {
-        /* Every step collapses to the same 2px so a component that hardcodes
-         * `rounded-xl` (Card does) cannot drift away from one using
-         * `rounded-md`. `full` is intentionally NOT remapped - avatars and
-         * pills legitimately need it. */
-        sm: 'var(--radius)',
-        md: 'var(--radius)',
+        /* Cards are 18px, controls 8px, checkboxes 4px; the registry's named
+         * steps map onto those three so a component cannot drift. */
+        sm: '4px',
+        md: '8px',
         lg: 'var(--radius)',
         xl: 'var(--radius)',
         '2xl': 'var(--radius)',
         '3xl': 'var(--radius)',
+        dock: '14px',
       },
-      /* JetBrains Mono, everywhere. React Native cannot synthesise a weight from
-       * a single family, so each weight is its own family name - `font-bold`
-       * alone would silently do nothing. Use font-mono / -med / -bold. */
+      /* RN cannot synthesise a weight, so each weight is its own family name. */
       fontFamily: {
-        /* NOTE the names. `font-bold` and `font-medium` are BUILT-IN Tailwind
-         * fontWeight utilities, so a fontFamily key called `bold` or `medium`
-         * collides and the family is silently dropped - text falls back to
-         * Roboto with no error anywhere. Hence the -md / -bd suffixes. */
+        /* Instrument Sans is the page; Fraunces is the stats and transcript;
+         * JetBrains Mono is the masthead, data and panel. */
+        sans: ['InstrumentSans_400Regular'],
+        'sans-md': ['InstrumentSans_500Medium'],
+        'sans-sb': ['InstrumentSans_600SemiBold'],
+        'sans-bd': ['InstrumentSans_700Bold'],
+        display: ['Fraunces_400Regular'],
+        'display-md': ['Fraunces_500Medium'],
         mono: ['JetBrainsMono_400Regular'],
         'mono-md': ['JetBrainsMono_500Medium'],
         'mono-bd': ['JetBrainsMono_700Bold'],
-        sans: ['JetBrainsMono_400Regular'],
+        tech: ['JetBrainsMono_400Regular'],
+        'tech-md': ['JetBrainsMono_500Medium'],
+        'tech-bd': ['JetBrainsMono_700Bold'],
       },
-      /* Five sizes. A sixth is a bug report about this file. */
+      /* Six sizes, chosen from the scale rather than eyeballed per screen. */
       fontSize: {
         xs: ['11px', { lineHeight: '16px' }],
-        sm: ['13px', { lineHeight: '20px' }],
+        sm: ['13px', { lineHeight: '18px' }],
         base: ['15px', { lineHeight: '22px' }],
         lg: ['19px', { lineHeight: '26px' }],
-        display: ['30px', { lineHeight: '34px' }],
+        xl: ['24px', { lineHeight: '30px' }],
+        display: ['34px', { lineHeight: '36px' }],
+        hero: ['40px', { lineHeight: '40px' }],
       },
       letterSpacing: {
-        /* Mono at small sizes reads better opened up; caps labels need it most. */
-        label: '1.5px',
+        /* Data only. Words keep their natural spacing. */
+        data: '0.02em',
       },
     },
   },

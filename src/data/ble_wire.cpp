@@ -168,9 +168,8 @@ bool wire_day_events(const uint8_t *record, size_t avail, model::EventList &out)
 
 /* ------------------------------------------------- DIGEST / REQUEST / STATUS */
 
-size_t wire_encode_digest(uint8_t *buf, size_t cap, uint8_t slot,
-                          const model::Date &from, const uint32_t *sigs,
-                          uint8_t count) {
+size_t wire_encode_digest(uint8_t *buf, size_t cap, uint8_t slot, const model::Date &from,
+                          const uint32_t *sigs, uint8_t count) {
   const size_t need = 8 + (size_t)count * 4;
   if (cap < need || count > kMaxDaysPerWindow) return 0;
 
@@ -202,8 +201,8 @@ size_t wire_encode_status(uint8_t *buf, size_t cap, const BleStatus &s) {
   if (cap < kStatusBytes) return 0;
   buf[0] = kWireVersion;
   buf[1] = s.battery_pct;
-  buf[2] = (uint8_t)((s.on_usb ? 0x01 : 0) | (s.charging ? 0x02 : 0) |
-                     (s.low ? 0x04 : 0));
+  buf[2] =
+      (uint8_t)((s.on_usb ? 0x01 : 0) | (s.charging ? 0x02 : 0) | (s.low ? 0x04 : 0));
   buf[3] = s.cal_slot;
   wr32(buf + 4, s.last_sync_epoch);
   buf[8] = s.fw_major;

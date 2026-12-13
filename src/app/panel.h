@@ -1,7 +1,8 @@
 #pragma once
 
-#include "ui/view_model.h"
 #include <stdint.h>
+
+#include "ui/view_model.h"
 
 namespace app {
 
@@ -27,4 +28,4 @@ bool panel_idle();
 // Block until the last panel write has physically finished. True when the glass
 // is settled (including the case where no write was pending).
 bool panel_wait_for_flush();
-} // namespace app
+}  // namespace app

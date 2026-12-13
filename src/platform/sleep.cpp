@@ -2,7 +2,6 @@
 
 #include <driver/gpio.h>
 #include <esp_sleep.h>
-
 #include <esp_timer.h>
 
 #include "platform/epaper_config.h"  // PWR_BUTTON_PIN (GPIO2), BOOT_BUTTON_PIN (GPIO9)
@@ -49,8 +48,7 @@ void sleep_enter_deep(uint32_t seconds) {
   gpio_set_direction(kWakeBtn, GPIO_MODE_INPUT);
   gpio_pullup_en(kWakeBtn);
   gpio_pulldown_dis(kWakeBtn);
-  esp_deep_sleep_enable_gpio_wakeup(1ULL << (uint32_t)kWakeBtn,
-                                    ESP_GPIO_WAKEUP_GPIO_LOW);
+  esp_deep_sleep_enable_gpio_wakeup(1ULL << (uint32_t)kWakeBtn, ESP_GPIO_WAKEUP_GPIO_LOW);
 
   // Stops the CPU; the board wakes by rebooting into setup(). Never returns.
   esp_deep_sleep_start();

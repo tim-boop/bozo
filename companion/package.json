@@ -1,6 +1,6 @@
 {
   "name": "bozo-companion",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -10,16 +10,26 @@
     "android": "expo run:android",
     "release": "./tools/release.sh",
     "version:check": "node tools/check_version.mjs",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/protocol/*.test.ts src/ble/*.test.ts src/calendar/*.test.ts src/notes/*.test.ts",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/protocol/*.test.ts src/ble/*.test.ts src/calendar/*.test.ts src/notes/*.test.ts src/integrations/todoist/*.test.ts",
     "test:parity": "./tools/sig_parity.sh",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "screenshots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/screens/run.mjs",
+    "screenshots:check": "npm run screenshots -- --check",
+    "hero": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/hero/run.mjs",
+    "hero:check": "npm run hero -- --check",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,css}\"",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
   },
   "dependencies": {
+    "@expo-google-fonts/fraunces": "^0.4.1",
+    "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@gorhom/bottom-sheet": "^5.1.6",
     "@marceloterreiro/flash-calendar": "^1.3.0",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/datetimepicker": "8.4.4",
     "@rn-primitives/accordion": "^1.5.2",
     "@rn-primitives/alert-dialog": "^1.5.2",
     "@rn-primitives/avatar": "^1.5.2",
@@ -74,8 +84,16 @@
     "whisper.rn": "^0.7.4"
   },
   "devDependencies": {
+    "@expo/metro-runtime": "~6.1.2",
+    "@playwright/test": "^1.66.0",
     "@types/react": "~19.1.0",
     "babel-preset-expo": "~54.0.10",
+    "eslint": "9.39.5",
+    "eslint-config-expo": "10.0.0",
+    "eslint-config-prettier": "10.1.8",
+    "pngjs": "^7.0.0",
+    "prettier": "3.6.2",
+    "react-native-web": "^0.21.4",
     "typescript": "~5.9.2"
   }
 }

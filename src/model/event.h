@@ -45,8 +45,7 @@ inline void event_list_copy(EventList &dst, const EventList &src) {
   for (size_t i = 0; i < src.count; i++) {
     dst.items[i].start_min = src.items[i].start_min;
     const char *t = src.items[i].title;
-    dst.items[i].title =
-        (t >= lo && t < hi) ? (&dst.title_pool[0][0] + (t - lo)) : t;
+    dst.items[i].title = (t >= lo && t < hi) ? (&dst.title_pool[0][0] + (t - lo)) : t;
   }
 }
 
@@ -59,7 +58,9 @@ inline uint32_t event_list_signature(const EventList &a) {
   mix((uint8_t)a.count);
   for (size_t i = 0; i < a.count; i++) {
     const int sm = a.items[i].start_min;
-    mix((uint8_t)sm); mix((uint8_t)(sm >> 8)); mix((uint8_t)(sm >> 16));
+    mix((uint8_t)sm);
+    mix((uint8_t)(sm >> 8));
+    mix((uint8_t)(sm >> 16));
     for (const char *t = a.items[i].title; t != nullptr && *t; t++) mix((uint8_t)*t);
     mix(0);  // title terminator, so "ab"+"c" != "a"+"bc"
   }

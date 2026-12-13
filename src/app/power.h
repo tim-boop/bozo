@@ -36,4 +36,4 @@ void power_shutdown(const char *msg);
 // Assemble the status struct the phone reads over BLE.
 data::BleStatus power_ble_status(const NavState &nav);
 
-} // namespace app
+}  // namespace app

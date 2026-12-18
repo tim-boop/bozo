@@ -3,7 +3,7 @@
     "name": "bozo",
     "slug": "bozo-companion",
     "scheme": ["einkcal", "io.github.timboop.bozo"],
-    "version": "1.4.0",
+    "version": "1.4.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "io.github.timboop.bozo",
-      "versionCode": 10400,
+      "versionCode": 10401,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"

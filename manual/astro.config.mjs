@@ -3,6 +3,7 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
   site: 'https://tim-boop.github.io',
+  base: '/bozo/manual/',
   integrations: [
     starlight({
       title: 'bozo manual',

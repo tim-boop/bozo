@@ -82,7 +82,7 @@ It has the following features:
 
 ## Getting Setup
 
-Full click-by-click instructions live in the [manual](manual/src/content/docs/getting-started.mdx).
+Full click-by-click instructions live in the [manual](https://tim-boop.github.io/bozo/manual/getting-started/).
 
 1. **Connect the device battery**
    - Unscrew the back cover, plug the included LiPo battery into the white battery connector, and close the case back up.

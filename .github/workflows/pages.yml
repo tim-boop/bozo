@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "webflasher/**"
+      - "manual/**"
       - "tools/build_flasher_site.py"
       - ".github/workflows/pages.yml"
   release:
@@ -32,11 +33,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: manual/package-lock.json
       - name: Assemble site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python tools/build_flasher_site.py --webflasher webflasher --out _site
+      - name: Build the manual
+        working-directory: manual
+        run: |
+          npm ci
+          npm run build
+      - name: Add the manual to the site
+        run: |
+          mkdir -p _site/manual
+          cp -R manual/dist/. _site/manual/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

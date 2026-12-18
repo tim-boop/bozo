@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Then open `http://localhost:4321`.
+Then open `http://localhost:4321/bozo/manual/`.
 
 ## Build
 
@@ -27,6 +27,5 @@ npm run preview
 
 ## Publishing
 
-The site is a mockup for now and is not wired into the Pages workflow yet. The
-intended home is the existing `tim-boop.github.io/bozo/` Pages site (for example
-under `/manual/`), alongside the web flasher.
+The site builds as part of `.github/workflows/pages.yml` and is published on
+the public Pages site under `/bozo/manual/`, alongside the web flasher.

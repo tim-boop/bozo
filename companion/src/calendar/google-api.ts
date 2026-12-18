@@ -1,7 +1,7 @@
 /* The only file that names Google's Calendar REST API.
  *
  * A seam like reader.ts, for the same reason: everything above it deals in
- * `{ startMin, title }` and knows nothing about OAuth, page tokens or RFC3339. It is
+ * `{ startMin, allDay, title }` and knows nothing about OAuth, page tokens or RFC3339. It is
  * also deliberately dependency-free - `fetch` and nothing else - so it runs under
  * bare `node --test` with a stubbed fetch, like src/protocol/ does. The phone is a
  * slow way to find out that a page token was handled wrong.

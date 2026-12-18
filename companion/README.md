@@ -1,15 +1,17 @@
 # bozo companion
 
-Mobile companion for the `bozo` firmware. Reads calendars from a Google account
-signed into the app and pushes days to the board over BLE, so the device can drop
-WiFi, TLS and OAuth — and with them the ~80mA receiver window that dominates its
-power budget.
+Mobile companion for the `bozo` firmware. Reads calendars from Google and
+Microsoft accounts signed into the app and pushes days to the board over BLE, so
+the device can drop WiFi, TLS and OAuth — and with them the ~80mA receiver window
+that dominates its power budget.
 
 **Status: working on real hardware.** Every screen runs on real BLE and real
 calendar data, and a sync has been seen landing events on the physical panel. A
-Google account is signed in to the app itself, in a browser, without being added to
-the phone — using your **own** Google Cloud OAuth client, since the app ships none.
-See [docs/GOOGLE_ACCOUNTS.md](docs/GOOGLE_ACCOUNTS.md).
+Google or Microsoft account is signed in to the app itself, in a browser, without
+being added to the phone — using your **own** Google Cloud OAuth client or
+Microsoft Entra app registration, since the app ships none. See
+[docs/GOOGLE_ACCOUNTS.md](docs/GOOGLE_ACCOUNTS.md) and
+[docs/MICROSOFT_ACCOUNTS.md](docs/MICROSOFT_ACCOUNTS.md).
 
 ```
 ../DESIGN.md         the visual law — read before writing UI
@@ -19,10 +21,21 @@ docs/BUILD.md        getting it on a device, and the traps
 AGENTS.md            the two rules, the layers, the TS dialect limits
 ```
 
+## Calendars
+
+Both providers are read-only, signed in to the app alone in a browser, and use a
+client id you supply on **Settings → Calendars** — nothing is baked into the build.
+
+- **Google:** [docs/GOOGLE_ACCOUNTS.md](docs/GOOGLE_ACCOUNTS.md) — Android OAuth
+  client, Calendar API, consent screen.
+- **Microsoft (Outlook.com or Microsoft 365):**
+  [docs/MICROSOFT_ACCOUNTS.md](docs/MICROSOFT_ACCOUNTS.md) — Entra app
+  registration, Application (client) ID, redirect URI, Graph permissions.
+
 ## Run it
 
 ```bash
-npm test                 # 57 tests, zero dependencies
+npm test                 # protocol, sync and calendar tests, zero dependencies
 npx expo run:android     # dev client — needs ANDROID_HOME; Expo Go has no BLE
 ```
 
@@ -53,8 +66,8 @@ app/                  four tabs, on real data
   notes.tsx           notes pulled off the board, with their transcripts
   slots.tsx           the two spine labels, and the calendars feeding each
   settings/           a hub, and one screen per area behind it
-    index.tsx           Accounts / Display / Transcription / Appearance, at a glance
-    accounts.tsx        the Google accounts signed into this app
+    index.tsx           Calendars / Display / Transcription / Appearance, at a glance
+    accounts/           Calendars list + Google/Microsoft setup pages
     display.tsx         the connected display, and BLE pairing
     transcription.tsx   which on-device model transcribes notes
     appearance.tsx      light / dark + the pop picker, live
@@ -68,7 +81,7 @@ components/panel-glyph.tsx  the board at life size — millimetres for the case,
                       panel pixels for the screen
 lib/accent.tsx        the pop presets + the runtime vars() swap
 src/protocol/         pure, dependency-free, tested wire format
-src/ble/, src/calendar/  the transport and Google reader seams
+src/ble/, src/calendar/  the transport and Google/Microsoft reader seams
 tools/sig_parity.sh   proves the hash still matches the firmware
 ```
 

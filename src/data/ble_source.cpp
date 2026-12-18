@@ -28,7 +28,7 @@ struct SlotWindow {
   uint8_t month;
   uint8_t day;
   uint8_t day_count;
-  uint8_t reserved;
+  uint8_t version;
   uint16_t body_len;
   uint8_t body[kWindowBodyMax];
 };
@@ -107,8 +107,8 @@ void persist_load() {
     const size_t n = prefs.getBytes(nvs_key("w", s), &g_win[s], sizeof(SlotWindow));
     // A short read means no stored window, or one written by an older layout. Treat
     // it as empty rather than trusting a partial struct.
-    if (n < kSlotHeaderBytes || g_win[s].body_len > kWindowBodyMax ||
-        kSlotHeaderBytes + g_win[s].body_len != n) {
+    if (n < kSlotHeaderBytes || g_win[s].version != kWireVersion ||
+        g_win[s].body_len > kWindowBodyMax || kSlotHeaderBytes + g_win[s].body_len != n) {
       memset(&g_win[s], 0, kSlotHeaderBytes);
       g_win[s].day_count = 0;
       g_win[s].body_len = 0;
@@ -195,6 +195,7 @@ void on_message(platform::BleChannel ch, const uint8_t *data, size_t len) {
   w.month = (uint8_t)hdr.from.month;
   w.day = (uint8_t)hdr.from.day;
   w.day_count = hdr.day_count;
+  w.version = kWireVersion;
   w.body_len = (uint16_t)hdr.body_len;
   memcpy(w.body, hdr.body, hdr.body_len);
   // The days we were waiting for may have just arrived; the tick re-checks.

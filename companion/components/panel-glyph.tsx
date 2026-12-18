@@ -318,7 +318,7 @@ function Row({ event, now, u }: { event: CalEvent; now: boolean; u: Scale }) {
         fontSize: u(FONT_SMALL),
         lineHeight: u(FONT_SMALL + 2),
       }}>
-      {event.startMin === 0 ? 'all' : time12(event.startMin)}
+      {event.allDay ? 'All day' : time12(event.startMin)}
     </Text>
   );
 

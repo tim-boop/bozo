@@ -7,6 +7,7 @@
 <a href="https://github.com/tim-boop/bozo/stargazers"><img src="https://img.shields.io/github/stars/tim-boop/bozo?style=flat-square&color=EAB308" alt="Stars"></a>
 <a href="https://github.com/tim-boop/bozo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tim-boop/bozo/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 <a href="https://tim-boop.github.io/bozo/"><img src="https://img.shields.io/badge/web_flasher-flash_over_USB-EAB308?style=flat-square" alt="Web Flasher"></a>
+<a href="https://tim-boop.github.io/bozo/manual/"><img src="https://img.shields.io/badge/manual-read_the_docs-EAB308?style=flat-square" alt="Manual"></a>
 <a href="https://github.com/tim-boop/bozo/releases/latest"><img src="https://img.shields.io/github/v/release/tim-boop/bozo?include_prereleases&style=flat-square&label=release&color=EAB308" alt="Latest Release"></a>
 
 <br><br>
@@ -56,11 +57,11 @@ It shows one day of events, paged with the buttons, and gets its calendar data o
 
 It has the following features:
 
-- **Up to two calendar slots**, both fed by the companion app over BLE. The app reads Google accounts signed into it in a browser. This is done to allow you to monitor a work or partner's calendar without adding that account to your phone.
+- **Up to two calendar slots**, both fed by the companion app over BLE. The app reads Google and Microsoft (Outlook.com or Microsoft 365) accounts signed into it in a browser. This is done to allow you to monitor a work or partner's calendar without adding that account to your phone.
 - **Local voice notes**, recorded on the board and transcribed on the phone. Hold the bottom button to record up to 10 seconds; the transcript comes back to the board and lands in the app's notes tab.
 - **Sleeps between wakes.** A timer or event-boundary wake brings the radio up just long enough to sync, repaints, and goes back to sleep.
 - **Neovim-inspired navigation and design**, where holding the mode button cycles through control layers (`DAY`, `EVT`, `SRC`, `BLUETOOTH`).
-- **Android-only companion app** with light/dark modes and five pop colour themes.
+- **Android-only companion app** acts as a server to pull your calendar information.
 - **Battery level estimations** (a good indicator, but not super accurate).
 - **Around 4 days of battery life** with regular usage (always trying to improve this one).
 
@@ -75,95 +76,32 @@ It has the following features:
 ## Hardware (What you need)
 
 - [Waveshare ESP32-C6-ePaper-1.54](https://www.waveshare.com/esp32-c6-epaper-1.54.htm)
-- The included battery, or your own single-cell LiPo (the board latches its own power rail)
+- The included battery, or your own single-cell LiPo
 - A USB-C data cable for flashing
 - An Android phone running the companion app
 
-The schematic is in `docs/04_Schematic/`. Vendor provenance is in `docs/vendor_reference.md`.
-
 ## Getting Setup
 
-I have done my best to keep setup as simple as possible, but there are still a number of steps.
+Full click-by-click instructions live in the [manual](manual/src/content/docs/getting-started.mdx).
 
 1. **Connect the device battery**
-   - Unscrew the back cover using a small Phillips-head screwdriver.
-   - Plug the included LiPo battery into the white battery connector on the board and close the case back up.
+   - Unscrew the back cover, plug the included LiPo battery into the white battery connector, and close the case back up.
 
 2. **Flash the device firmware**
-   - Open the [bozo Web Flasher](https://tim-boop.github.io/bozo/) in desktop **Chrome** or **Edge** (Firefox and mobile browsers don't support Web Serial).
-   - Plug the board into your computer using a USB-C data cable.
-   - Pick the latest version in the **FIRMWARE** dropdown.
-   - Click **CONNECT A BOARD**, select your USB serial port (`USB JTAG/serial debug unit`) from the browser pop-up, and click **Connect**.
-   - Click **Install bozo**, confirm the erase prompt, and wait around a minute for the flash to finish.
+   - Open the [bozo Web Flasher](https://tim-boop.github.io/bozo/) in desktop **Chrome** or **Edge**, connect the board over USB-C, and install the latest version.
 
 3. **Install the companion app**
-   - On your Android phone, head to the [latest GitHub Release](https://github.com/tim-boop/bozo/releases/latest) and download the `.apk` file under **Assets**.
-   - Open the downloaded APK to install it (allow installing from your browser if Android prompts you).
+   - Download the `.apk` from the [latest GitHub Release](https://github.com/tim-boop/bozo/releases/latest) and install it on your Android phone.
 
-4. **Create a Google Cloud project with Calendar access** — *this is the most annoying part, sorry!*
-   - Open the [Google Cloud Console](https://console.cloud.google.com/) and create a new project (click the project dropdown at the top → **New Project** → give it a name like `bozo` → **Create**).
-   - **Enable the Calendar API:**
-     - In the left sidebar, go to **APIs & Services → Library**.
-     - Search for **Google Calendar API**, click it, and click **Enable**.
-   - **Configure the OAuth consent screen (Google Auth platform):**
-     - Go to **APIs & Services → OAuth consent screen** (which opens **Google Auth platform**) and click **Get started**.
-     - Set **App name** to `bozo`, pick your **User support email**, choose **External** for the audience, enter your **Contact Information** email, and click **Create**.
-     - In the left sidebar, open **Branding**. To publish a personal-use app, Google requires the following fields to be populated even though they aren't marked with an asterisk:
-       - **App logo:** Leave blank *(logos require formal brand verification, which isn't needed for a personal client)*.
-       - **Application home page:** Your own domain or a placeholder such as `https://example.com`
-       - **Application privacy policy link:** Your own link or `https://example.com`
-       - **Application terms of service link:** Leave blank.
-       - **Authorized domains:** Click **+ Add domain** and enter the matching domain (e.g. `example.com`).
-       - Scroll to the bottom and click **Save**.
-     - In the left sidebar, open **Data Access**, click **Add or remove scopes**, paste `https://www.googleapis.com/auth/calendar.readonly`, tick it, click **Update**, and click **Save**.
-     - In the left sidebar, open **Audience** and click **Publish app** (confirming **Push to production**) so the publishing status reads **In production**. *(Don't skip this! If left in "Testing", Google expires your sign-in token every 7 days and the display will quietly stop updating.)*
-   - **Create the Android OAuth Client ID:**
-     - Go to **APIs & Services → Credentials**, click **+ Create credentials** at the top, and select **OAuth client ID**.
-     - Set **Application type** to **Android**.
-     - Set **Package name** to:
+4. **Pair the device**
+   - In the app, go to **Settings → Display** and tap **Pair** next to `bozo` under **Found nearby**. A freshly flashed board boots in pairing mode; to pair a new phone later, hold the **top button** (~1s) to reach `BLUETOOTH` and tap either button to toggle `PAIRING`.
 
-       ```text
-       io.github.timboop.bozo
-       ```
-
-     - Generate your own **SHA-1 certificate fingerprint** and paste it in (Google requires every Cloud project to have a unique SHA-1). Run this in a terminal:
-
-       ```bash
-       openssl rand -hex 20 | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'
-       ```
-
-       It will output 20 colon-separated hex pairs looking something like `A1:B2:C3:...:F0` — paste that result into the SHA-1 field.
-     - Expand **Advanced settings** at the bottom and tick **Enable Custom URI Scheme** *(required so the browser sign-in can redirect back to the app)*.
-     - Click **Create** and copy the generated **Client ID** (it ends in `.apps.googleusercontent.com`).
-
-5. **Pair the device and connect your calendars**
-   - **Put the board in pairing mode:**
-     - A freshly flashed board boots with pairing already open (`PAIRING` shown on the screen).
-     - If you are pairing a new phone later: hold the **top button** (`BOOT`, sun icon) for ~1 second to cycle the bottom-left mode flag through `DAY` → `EVT` → `SRC` → `BLUETOOTH`.
-     - Once on the `BLUETOOTH` screen, tap either the **top button** (`BOOT`) or **bottom button** (`PWR`) so the centre badge changes from `OFF` to `PAIRING`. *(Once a phone has bonded, the board always boots with pairing closed.)*
-   - **Pair from the companion app:**
-     - Open the **bozo** app on your phone and tap the **PAIR** tab on the bottom bar.
-     - Optional: set your phone's label under **THIS PHONE → NAME** (this shows up on the board's bottom-right flag on the Bluetooth screen).
-     - Under **FOUND NEARBY** (pull down to rescan if needed), tap **PAIR** next to `bozo`, confirm **Pair** in the dialog, and accept the Android Bluetooth pairing prompt.
-     - If a banner appears saying *Android may stop the display reaching this phone*, tap **ALLOW** to exempt the app from battery optimisation so background syncs keep working overnight.
-   - **Sign in and pick your calendars:**
-     - Tap the **SLOTS** tab on the bottom bar.
-     - Under **Add a Google account → GOOGLE CLIENT ID**, paste your `.apps.googleusercontent.com` Client ID from Step 4 and tap **SAVE**.
-     - Tap **SIGN IN** and complete the Google sign-in in the browser tab (if Google shows an "unverified app" warning, tap **Advanced → Go to bozo (unsafe)** at the bottom and grant read-only calendar access).
-     - Scroll down to **SLOT 1** (and optionally **SLOT 2**), flip the switch on, give the slot a **DISPLAY NAME** (like `Personal` or `Work`), and tick the calendars you want merged into that slot.
+5. **Set up calendars**
+   - Open **Settings → Calendars** and sign in to Google and/or Microsoft using your own app registration. Then open the **Slots** tab and tick the calendars you want in each slot.
+   - Setup guides: [Google calendar setup](companion/docs/GOOGLE_ACCOUNTS.md) · [Microsoft calendar setup](companion/docs/MICROSOFT_ACCOUNTS.md)
 
 6. **Set up voice notes (optional)**
-   - Open the **NOTES** tab and tap **SET UP** (or go to **Settings → Transcription**).
-   - Download **Whisper Tiny (Q5)** (~32 MB) for the fastest real transcription, or **Whisper Base (Q5)** (~60 MB) if you want more accuracy. The model runs on the phone; no audio is uploaded.
-   - Hold the **bottom button** (`PWR`) on the board for ~0.5s to record. Release to stop, or let the 10-second limit stop it.
-
-## Flash from the browser
-
-Tag a release and the firmware is installable from a web page — no toolchain.
-Open <https://tim-boop.github.io/bozo/> in desktop Chrome or Edge, pick a version
-and connect the board over USB. It needs Web Serial, so Firefox and phones are
-out, and it only works on the bozo board. The page, its build and the release
-pipeline are in `webflasher/`.
+   - Open the **NOTES** tab and tap **SET UP** to download a Whisper model. Hold the **bottom button** (`PWR`) for ~0.5s to record; release to stop.
 
 ## Using the Buttons
 

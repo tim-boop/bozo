@@ -6,9 +6,8 @@
  * author's quota and sat under their project's permanent 100-user cap. See
  * docs/GOOGLE_ACCOUNTS.md. */
 
-/* The redirect Google requires for an Android client: the package name, reversed
- * DNS, as a scheme. Declared in app.json's `scheme` array so Android actually
- * routes it back to us. */
+/* Google's Android client uses the single-slash custom-scheme form; Microsoft
+ * uses the same app scheme with two slashes. Declared in app.json's `scheme`. */
 export const GOOGLE_REDIRECT_URI = 'io.github.timboop.bozo:/oauth2redirect';
 
 /* A loose shape check, for the setup field's own sake. The only thing we can be

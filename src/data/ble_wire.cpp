@@ -33,8 +33,8 @@ constexpr size_t kWindowCrcFrom = 6;  // crc covers bytes 6..end
 
 // DayRecord: u8 event_count, u32 signature, then EventRecords.
 constexpr size_t kDayHeader = 5;
-// EventRecord: u16 start_min, u8 title_len, title bytes.
-constexpr size_t kEventHeader = 3;
+// EventRecord: u16 start_min, u8 title_len, u8 flags (bit0 all_day), title bytes.
+constexpr size_t kEventHeader = 4;
 
 }  // namespace
 
@@ -147,6 +147,8 @@ bool wire_day_events(const uint8_t *record, size_t avail, model::EventList &out)
     if (o + kEventHeader > avail) return false;
     const uint16_t start = rd16(record + o);
     const uint8_t len = record[o + 2];
+    const uint8_t flags = record[o + 3];
+    if (flags & ~1u) return false;
     o += kEventHeader;
     if (o + len > avail) return false;
 
@@ -160,6 +162,7 @@ bool wire_day_events(const uint8_t *record, size_t avail, model::EventList &out)
     o += len;
 
     out.items[e].start_min = (int)start;
+    out.items[e].all_day = (flags & 1u) != 0;
     out.items[e].title = slot;
   }
   out.count = count;

@@ -190,7 +190,8 @@ void begin() {
   // sleep behaviour on a board with no serial.
   ledger_begin(cause);
 
-  g_nav = nav_init(platform::clock_now().date);
+  const model::Date today = platform::clock_now().date;
+  g_nav = nav_init(today);
   g_nav.pairing_open = (data::ble_source_phone_name() == nullptr);
   view_apply_pairing_open(g_nav);
   // A deep-sleep wake is a fresh boot, so restore the last view; clamp the
@@ -198,8 +199,12 @@ void begin() {
   const uint8_t saved_cal = platform::persist_active_cal();
   if (saved_cal < data::source_count()) g_nav.source_index = (int)saved_cal;
   model::Date saved_day;
-  if (cause != platform::WakeCause::ColdBoot && platform::persist_active_day(&saved_day))
+  if (cause != platform::WakeCause::ColdBoot &&
+      platform::persist_active_day(&saved_day)) {
+    // Never wake stuck on a day that has already passed.
+    if (model::date_diff_days(saved_day, today) < 0) saved_day = today;
     g_nav.day = saved_day;
+  }
 
   power_boot_reading(cause);  // may power_shutdown() on a dead cell
 

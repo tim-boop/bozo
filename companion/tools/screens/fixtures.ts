@@ -53,6 +53,7 @@ export const SETTINGS: Settings = {
 export const ACCOUNTS: GoogleAccount[] = [
   {
     id: ACCOUNT_HOME,
+    provider: 'google',
     email: 'jules@bozo.example',
     calendars: [
       {
@@ -67,6 +68,7 @@ export const ACCOUNTS: GoogleAccount[] = [
   },
   {
     id: ACCOUNT_STUDIO,
+    provider: 'google',
     email: 'robin@bozo.example',
     calendars: [
       {
@@ -192,7 +194,11 @@ export const ACTIVITY: ActivityLedger = { v: 1, seeded: true, notes: ledger };
 
 const date = (day: number): CalDate => ({ year: 2026, month: 12, day });
 const dayKeyOf = (d: CalDate) => `${d.year}-${d.month}-${d.day}`;
-const ev = (startMin: number, title: string): CalEvent => ({ startMin, title });
+const ev = (startMin: number, title: string, allDay = false): CalEvent => ({
+  startMin,
+  allDay,
+  title,
+});
 
 export const EVENTS_BY_SLOT: Record<number, Record<string, CalEvent[]>> = {
   0: {

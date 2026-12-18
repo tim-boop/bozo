@@ -23,11 +23,11 @@ import { runSync } from './sync.ts';
 
 const FIXTURE: Record<string, CalEvent[]> = {
   '2026-8-22': [
-    { startMin: 540, title: 'Standup' },
-    { startMin: 780, title: 'Lunch with Ada' },
+    { startMin: 540, allDay: false, title: 'Standup' },
+    { startMin: 780, allDay: false, title: 'Lunch with Ada' },
   ],
-  '2026-8-23': [{ startMin: 600, title: 'Dentist' }],
-  '2026-8-25': [{ startMin: 1080, title: 'Dinner' }],
+  '2026-8-23': [{ startMin: 600, allDay: false, title: 'Dentist' }],
+  '2026-8-25': [{ startMin: 1080, allDay: false, title: 'Dinner' }],
 };
 
 interface FakeOpts {
@@ -265,6 +265,7 @@ test('a multi-frame window reassembles on the board exactly as sent', async () =
   for (let d = 22; d < 27; d++) {
     many[`2026-8-${d}`] = Array.from({ length: 10 }, (_, i) => ({
       startMin: i * 60,
+      allDay: false,
       title: `Meeting ${i} on the ${d}th`,
     }));
   }
@@ -286,6 +287,7 @@ test('a window too big for the board is trimmed, not rejected', async () => {
   for (let d = 22; d < 27; d++) {
     heavy[`2026-8-${d}`] = Array.from({ length: 24 }, (_, i) => ({
       startMin: i * 55,
+      allDay: false,
       title: `A meeting with a deliberately long title ${i}`,
     }));
   }

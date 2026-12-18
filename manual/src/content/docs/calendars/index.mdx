@@ -1,0 +1,69 @@
+---
+title: Calendars
+description: How calendar slots, provider sign-in, offline days and sign-out work.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+The board has **two calendar slots**. Each slot is one merged stream of events
+frozen into the two hardware views, and the companion app fills both slots from
+the accounts you sign into it.
+
+## Accounts stay in the app
+
+A calendar reaches bozo by signing the account into the companion app alone, in
+a browser tab, read-only, and never added to the phone. Signing into Gmail or
+Drive on the phone is not involved, and bozo cannot write to your calendars.
+
+Each provider needs your own app registration (a Google Cloud project or a
+Microsoft Entra app). There is no client secret in the apk, no bozo backend, and
+no shared credentials.
+
+## Slots
+
+Open the **Slots** tab in the app to configure them:
+
+- Each slot has a name and an on/off switch.
+- Tick any calendars from any signed-in account. A single slot can merge Google
+  and Microsoft calendars together.
+- Calendars are labelled by provider and account (`Google · you@example.com`,
+  `Microsoft · you@example.com`) so same-named calendars stay distinguishable.
+- If a slot has no calendars, the next available slot is shown on the board.
+
+## Offline days and failed reads
+
+The app caches the last known events for each calendar and day. If a refresh
+fails, the cached day is kept and sent to the board. A failed read is never
+treated as an empty day, because the board would otherwise accept a blank day as
+the truth. Days that have never been fetched stay absent rather than arriving
+empty.
+
+When an account's refresh token is rejected, its row on the **Calendars** screen
+shows **Sign-in needed**, and the board keeps using the cached days until you
+sign in again.
+
+## Sign-out and revoking access
+
+Signing out in **Settings → Calendars** deletes the refresh token from the
+Android Keystore, drops that account's cached days, and removes its calendars
+from every slot. It does **not** revoke the grant at the provider's end:
+
+- **Google:** revoke access at [myaccount.google.com](https://myaccount.google.com/).
+- **Microsoft:** revoke access at
+  [account.microsoft.com/privacy/app-access](https://account.microsoft.com/privacy/app-access).
+
+## Provider setup
+
+<CardGrid>
+  <LinkCard
+    title="Google Calendar"
+    href="/calendars/google/"
+    description="Create a Cloud project, publish the OAuth consent screen, and create an Android client."
+  />
+  <LinkCard
+    title="Microsoft Calendar"
+    href="/calendars/microsoft/"
+    description="Register an Entra app for Outlook.com and Microsoft 365, then sign in with PKCE."
+  />
+</CardGrid>
+

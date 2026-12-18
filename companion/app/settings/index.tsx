@@ -115,8 +115,8 @@ export default function SettingsScreen() {
 
         <View className="overflow-hidden rounded-lg border border-border bg-card">
           <SettingsRow
-            title="Accounts"
-            description="Google, read only"
+            title="Calendars"
+            description="Google and Microsoft, read only"
             value={accountsValue}
             fault={revoked > 0}
             icon={<Icon as={Layers} size={14} className="text-muted-foreground" />}

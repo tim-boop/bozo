@@ -19,7 +19,10 @@ import {
   readRefreshToken,
   saveRefreshToken,
 } from '../store/accounts.ts';
+import { accountKey } from './providers.ts';
 import type { AccountTokens } from './google-reader.ts';
+
+const PROVIDER = 'google' as const;
 
 /* Refresh a minute early. A token that expires mid-request is a 401 the caller has
  * to distinguish from a revoked account, and that distinction is expensive to get
@@ -43,25 +46,26 @@ export function accountTokens(accountId: string): AccountTokens {
 }
 
 export async function accessTokenFor(accountId: string): Promise<string> {
-  const cached = held.get(accountId);
+  const k = accountKey(PROVIDER, accountId);
+  const cached = held.get(k);
   if (cached && cached.expiresAt - EARLY_MS > Date.now()) return cached.token;
 
-  const existing = inFlight.get(accountId);
+  const existing = inFlight.get(k);
   if (existing) return existing;
 
-  const run = mint(accountId).finally(() => inFlight.delete(accountId));
-  inFlight.set(accountId, run);
+  const run = mint(accountId, k).finally(() => inFlight.delete(k));
+  inFlight.set(k, run);
   return run;
 }
 
-async function mint(accountId: string): Promise<string> {
+async function mint(accountId: string, k: string): Promise<string> {
   /* The id that issued the refresh token. A token is bound to its client id, so a
    * user who later edits it makes every existing account fail here - which the
    * catch below reports as "sign in again" rather than hiding. */
   const clientId = await loadGoogleClientId();
   if (!clientId) throw new GoogleAuthError('no Google client id set');
 
-  const refresh = await readRefreshToken(accountId);
+  const refresh = await readRefreshToken(PROVIDER, accountId);
   if (!refresh) throw new GoogleAuthError('signed out');
 
   let res: TokenResponse;
@@ -70,30 +74,33 @@ async function mint(accountId: string): Promise<string> {
   } catch (err) {
     if (err instanceof GoogleAuthError) {
       /* Drop the dead token rather than keep retrying it. The account ROW stays, so
-       * the Accounts screen can say which account needs signing in again - an
+       * the Calendars screen can say which account needs signing in again - an
        * account that silently vanished would be the worse failure. */
-      await deleteRefreshToken(accountId);
-      await patchAccount(accountId, { authError: err.message });
+      await deleteRefreshToken(PROVIDER, accountId);
+      await patchAccount(PROVIDER, accountId, { authError: err.message });
     }
     throw err;
   }
 
   // Google rotates refresh tokens on some accounts; store the new one when it does.
   if (res.refreshToken && res.refreshToken !== refresh) {
-    await saveRefreshToken(accountId, res.refreshToken);
+    await saveRefreshToken(PROVIDER, accountId, res.refreshToken);
   }
-  held.set(accountId, { token: res.accessToken, expiresAt: res.expiresAt });
+  held.set(k, { token: res.accessToken, expiresAt: res.expiresAt });
   return res.accessToken;
 }
 
 /** Seed the in-memory token straight from a sign-in, so the first read after it
  *  does not immediately spend a round trip refreshing a token we already have. */
 export function holdAccessToken(accountId: string, res: TokenResponse): void {
-  held.set(accountId, { token: res.accessToken, expiresAt: res.expiresAt });
+  held.set(accountKey(PROVIDER, accountId), {
+    token: res.accessToken,
+    expiresAt: res.expiresAt,
+  });
 }
 
 /** Forget an account's cached token - on sign-out, or on a fresh sign-in that
  *  replaces it. */
 export function dropAccessToken(accountId: string): void {
-  held.delete(accountId);
+  held.delete(accountKey(PROVIDER, accountId));
 }

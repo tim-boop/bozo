@@ -41,6 +41,33 @@ export async function readWindow(
   return { slot, from, days };
 }
 
+/* Combine per-account/provider readers sequentially, then sort and cap each day
+ * the same way a single account's reader does. */
+export function mergeReaders(readers: CalendarReader[]): CalendarReader {
+  if (readers.length === 0) {
+    return {
+      async readRange(_slot, _from, dayCount) {
+        return Array.from({ length: dayCount }, () => []);
+      },
+    };
+  }
+  if (readers.length === 1) return readers[0];
+  return {
+    async readRange(slot, from, dayCount) {
+      const out: CalEvent[][] = Array.from({ length: dayCount }, () => []);
+      for (const reader of readers) {
+        const part = await reader.readRange(slot, from, dayCount);
+        for (let i = 0; i < dayCount; i++) out[i].push(...(part[i] ?? []));
+      }
+      for (let i = 0; i < dayCount; i++) {
+        out[i].sort((a, b) => a.startMin - b.startMin || a.title.localeCompare(b.title));
+        if (out[i].length > MAX_EVENTS_PER_DAY) out[i] = out[i].slice(0, MAX_EVENTS_PER_DAY);
+      }
+      return out;
+    },
+  };
+}
+
 /** A reader backed by a fixture, for tests and for UI work with no account. */
 export function fixtureReader(
   byDate: Record<string, CalEvent[]>,

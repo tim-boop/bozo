@@ -8,11 +8,13 @@ namespace model {
 
 /* One calendar event, as pure data. `start_min` is minutes since midnight
  * (e.g. 9:00 == 540); the UI layer turns that into a "9:00a" style string.
+ * `all_day` events keep start_min == 0 so they sort first and render "All day".
  * `title` points at storage the event does not own - for mock data that's a
  * string literal; for a live source it's a buffer inside the owning EventList.
  * No end time yet: the current-event rule only needs start times (see day.h). */
 struct CalendarEvent {
   int start_min;
+  bool all_day;
   const char *title;
 };
 
@@ -44,14 +46,15 @@ inline void event_list_copy(EventList &dst, const EventList &src) {
   const char *hi = lo + sizeof(src.title_pool);
   for (size_t i = 0; i < src.count; i++) {
     dst.items[i].start_min = src.items[i].start_min;
+    dst.items[i].all_day = src.items[i].all_day;
     const char *t = src.items[i].title;
     dst.items[i].title = (t >= lo && t < hi) ? (&dst.title_pool[0][0] + (t - lo)) : t;
   }
 }
 
-/* 32-bit FNV-1a fingerprint of a day's count, start times, and NUL-terminated
- * titles. Mirrored in companion/src/protocol/signature.ts for BLE digest diffing
- * and used locally to skip redundant e-paper refreshes. */
+/* 32-bit FNV-1a fingerprint of a day's count, start times, all-day flags and
+ * NUL-terminated titles. Mirrored in companion/src/protocol/signature.ts for BLE
+ * digest diffing and used locally to skip redundant e-paper refreshes. */
 inline uint32_t event_list_signature(const EventList &a) {
   uint32_t h = 2166136261u;
   auto mix = [&h](uint8_t b) { h = (h ^ b) * 16777619u; };
@@ -61,6 +64,7 @@ inline uint32_t event_list_signature(const EventList &a) {
     mix((uint8_t)sm);
     mix((uint8_t)(sm >> 8));
     mix((uint8_t)(sm >> 16));
+    mix((uint8_t)(a.items[i].all_day ? 1 : 0));
     for (const char *t = a.items[i].title; t != nullptr && *t; t++) mix((uint8_t)*t);
     mix(0);  // title terminator, so "ab"+"c" != "a"+"bc"
   }

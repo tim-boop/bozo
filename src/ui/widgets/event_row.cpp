@@ -28,10 +28,14 @@ void to_upper_buf(char *dst, const char *src, size_t dst_len) {
   dst[i] = '\0';
 }
 
-/* Small right-aligned start-time label filling the fixed time column. */
-lv_obj_t *make_time_label(lv_obj_t *row, int start_min) {
+/* Small right-aligned time label filling the fixed time column. */
+lv_obj_t *make_time_label(lv_obj_t *row, const model::CalendarEvent *event) {
   char buf[12];
-  format_time12(start_min, buf, sizeof(buf));
+  if (event->all_day) {
+    snprintf(buf, sizeof(buf), "All day");
+  } else {
+    format_time12(event->start_min, buf, sizeof(buf));
+  }
   lv_obj_t *lbl = label(row, buf, TIME_FONT, lv_color_black());
   lv_obj_set_width(lbl, TIME_COL_W);
   lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_RIGHT, 0);
@@ -59,7 +63,7 @@ void build_event_row(lv_obj_t *parent, const model::CalendarEvent *event) {
   lv_obj_set_height(title, ROW_HEIGHT);
   lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_LEFT, 0);
 
-  make_time_label(row, event->start_min);
+  make_time_label(row, event);
 }
 
 void build_now_row(lv_obj_t *parent, const model::CalendarEvent *event) {
@@ -82,7 +86,7 @@ void build_now_row(lv_obj_t *parent, const model::CalendarEvent *event) {
   lv_obj_set_height(title, ROW_HEIGHT);
   lv_obj_align(title, LV_ALIGN_LEFT_MID, 0, 0);
 
-  make_time_label(row, event->start_min);
+  make_time_label(row, event);
 }
 
 }  // namespace ui

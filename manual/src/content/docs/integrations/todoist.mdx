@@ -1,0 +1,68 @@
+---
+title: Todoist
+description: Turn transcribed voice notes into Todoist tasks with a personal API token.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Todoist is a one-way integration: when a voice note is transcribed on the phone,
+bozo can create a task from the transcript. It needs a personal API token and
+one destination project; tasks already in Todoist are never changed or
+deleted.
+
+<Aside type="note" title="Calendars and Todoist are separate">
+  Todoist only receives transcribed voice notes. It does not feed the calendar
+  slots and does not push tasks to the board.
+</Aside>
+
+## 1. Copy a Todoist API token
+
+On your phone or desktop, open
+[Todoist → Settings → Integrations → Developer](https://app.todoist.com/app/settings/integrations/developer)
+and copy your **API token** (create one if the list is empty). Treat it like a
+password.
+
+## 2. Connect it in bozo
+
+1. In the companion app, open **Settings → Integrations → Todoist**.
+2. Paste the token into **Personal API token** and tap **Connect**.
+3. The token is kept in this phone's Keystore, and the app reads your Todoist
+   projects to populate the destination picker.
+
+If Todoist refuses the token, the screen says so and lets you paste a new one.
+
+## 3. Choose a destination
+
+Under **Destination**, pick the project new tasks should land in, then an
+optional section. The **Inbox** has no sections.
+
+Tasks are created with the first line of the transcript as their title, capped
+at 120 characters on a word boundary. The full transcript goes in the task
+description when it is longer than the title, along with a `From bozo` line
+recording the date and recording length.
+
+## 4. Set task defaults
+
+- **Labels:** comma-separated label names applied to every task. Leave empty for
+  none.
+- **Priority:** none, or `P1 · urgent` through `P4 · normal`.
+- **Smart add:** when on, Todoist parses dates, `#projects` and `/sections`
+  from the note's first line, while labels and priority come from Task defaults.
+  When off, the first line is used as the title exactly as spoken.
+- **Attach audio:** off by default. When on, the recording is uploaded to
+  Todoist as a comment on the task. When off, audio stays on your phone and only
+  the transcript is sent.
+
+## 5. Choose which notes are sent
+
+- **Send new notes:** when on, eligible notes are sent automatically after
+  transcription. It can be switched off while keeping the connection for manual
+  sends.
+- **Send notes since:** limits automatic sending. The default is **From when
+  connected**; you can also choose **From today**, **Pick a date…**, or **All
+  notes**. Notes older than the cutoff stay on the phone.
+
+## Good to know
+
+- No audio leaves the phone unless **Attach audio** is on. With it off, a task
+  carries the transcript and provenance only.

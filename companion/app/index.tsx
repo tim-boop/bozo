@@ -51,10 +51,10 @@ export default function TodayScreen() {
   const events = ready ? eventsForToday(preview[slotIndex]?.days, day) : [];
   const now = nowMinutes();
   const dateLabel = `${weekdayOf(day)}, ${day.day} ${monthShort(day.month)}`;
-  const revoked = new Set(accounts.filter((a) => a.authError).map((a) => a.email));
+  const revoked = new Set(accounts.filter((a) => a.authError).map((a) => `${a.provider}:${a.id}`));
   const stale = (index: number) =>
     slots[index]?.calendarIds.some((id) =>
-      calendars.some((c) => c.id === id && revoked.has(c.source))
+      calendars.some((c) => c.id === id && revoked.has(`${c.provider}:${c.accountId}`))
     ) ?? false;
 
   const refresh = React.useCallback(async () => {

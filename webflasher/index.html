@@ -357,9 +357,44 @@
     color: var(--muted);
   }
 
+  .notes details + details {
+    margin-top: 4px;
+  }
+
+  .notes summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    font: 500 13px/18px 'Instrument Sans', system-ui, sans-serif;
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .notes summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .notes summary::after {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--muted);
+    border-bottom: 1.5px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform 120ms ease;
+  }
+
+  .notes details[open] summary::after {
+    transform: rotate(-135deg);
+  }
+
   .notes ul {
     margin: 0;
-    padding: 0;
+    padding: 0 0 10px;
     list-style: none;
     display: grid;
     gap: 8px;
@@ -398,23 +433,6 @@
     font: 400 11px/16px 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: 0.02em;
     color: var(--dim);
-  }
-
-  .footer {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin-top: 40px;
-    padding-top: 18px;
-    border-top: 1px solid var(--hairline);
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--dim);
-  }
-
-  .footer .mark {
-    font: 500 13px/18px 'JetBrains Mono', ui-monospace, monospace;
-    color: var(--muted);
   }
 
   :focus-visible {
@@ -703,8 +721,8 @@
 
     <div class="intro">
       <h1>Firmware flasher</h1>
-      <p class="lede">Flash a published bozo release over USB. For the
-        <span class="nowrap">Waveshare ESP32-C6-ePaper-1.54</span> only.</p>
+      <p class="lede">Flash the firmware to your
+        <span class="nowrap">Waveshare ESP32-C6-ePaper-1.54</span> over USB. You must use either Edge or Chrome.</p>
     </div>
 
     <div class="layout">
@@ -718,8 +736,6 @@
             <span slot="unsupported" class="fallback">This browser can't flash over USB. Use desktop Chrome or Edge.</span>
             <span slot="not-allowed" class="fallback">Flashing needs a secure page. Open this site over HTTPS or localhost.</span>
           </esp-web-install-button>
-
-          <p class="hint">Opens a port picker, then writes the version you choose below.</p>
         </section>
 
         <div class="card">
@@ -730,16 +746,25 @@
               <path d="m6 9 6 6 6-6" />
             </svg>
           </div>
-          <p class="hint">Every published release, newest first.</p>
         </div>
 
         <section class="notes" aria-labelledby="notes-heading">
           <h2 id="notes-heading">Before you start</h2>
-          <ul>
-            <li>Flashes over USB from desktop Chrome or Edge. Firefox and phones can't run Web Serial.</li>
-            <li>The board restarts on its own when the write finishes.</li>
-            <li>A reinstall asks before erasing the board's saved slots.</li>
-          </ul>
+          <details>
+            <summary>What device to look for</summary>
+            <ul>
+              <li>In the port picker, choose <strong>USB JTAG/serial debug unit</strong>.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Updating the firmware</summary>
+            <ul>
+              <li>If you're updating the board, the web flasher won't see it unless you tap the bottom button to wake it up.</li>
+              <li>Your saved slots and Bluetooth bond are kept through an update unless you erase the board. Try waking the board and syncing before pairing again.</li>
+              <li>If it won't reconnect, forget every <strong>bozo</strong> entry in your phone's Bluetooth settings, then open the app's <strong>Settings → Display</strong> screen and tap <strong>Disconnect</strong> if the board is still shown there.</li>
+              <li>Wake the board, hold the top button for about a second to cycle to the <strong>BLUETOOTH</strong> screen, and tap either button until the badge reads <strong>PAIRING</strong>. Then scan and pair again in the app and accept the Android prompt.</li>
+            </ul>
+          </details>
         </section>
       </div>
 
@@ -854,11 +879,6 @@
         </div>
       </aside>
     </div>
-
-    <footer class="footer">
-      <span class="mark">bozo</span>
-      <span>Pocketable e-paper calendar</span>
-    </footer>
   </div>
 
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>

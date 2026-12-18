@@ -13,6 +13,8 @@ export interface CalDate {
 /** Mirrors model::CalendarEvent. `startMin` is minutes from local midnight. */
 export interface CalEvent {
   startMin: number;
+  /** True for an all-day event; `startMin` is 0 so it sorts first. */
+  allDay: boolean;
   title: string;
 }
 

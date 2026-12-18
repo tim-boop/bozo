@@ -4,6 +4,8 @@ import { Input } from '~/components/ui/input';
 import { Switch } from '~/components/ui/switch';
 import { Text } from '~/components/ui/text';
 import type { SlotCalendar } from '~/src/calendar/catalog';
+import { providerLabel, type Provider } from '~/src/calendar/providers';
+import type { Account } from '~/src/store/accounts';
 import type { SlotConfig } from '~/src/store/settings';
 import { useDevice } from '~/src/state/device';
 import { useRouter } from 'expo-router';
@@ -23,12 +25,12 @@ export default function SlotsScreen() {
   const assigned = new Set(slots.flatMap((s) => s.calendarIds)).size;
   const sub =
     calendars.length === 0
-      ? 'No calendars yet. Sign in under Settings, Accounts.'
+      ? 'No calendars yet. Sign in under Settings, Calendars.'
       : revoked.length > 0
-        ? `${assigned} Google ${assigned === 1 ? 'calendar' : 'calendars'} updating; ${revoked.length} ${
+        ? `${assigned} ${assigned === 1 ? 'calendar' : 'calendars'} updating; ${revoked.length} ${
             revoked.length === 1 ? 'account needs' : 'accounts need'
           } sign-in.`
-        : `${assigned} Google ${assigned === 1 ? 'calendar' : 'calendars'} updating.`;
+        : `${assigned} ${assigned === 1 ? 'calendar' : 'calendars'} updating.`;
 
   return (
     <Screen title="Slots" sub={sub}>
@@ -42,7 +44,7 @@ export default function SlotsScreen() {
             accounts={accounts}
             renaming={renaming === i}
             onRename={() => setRenaming(renaming === i ? null : i)}
-            onSignIn={() => router.push('/settings/accounts')}
+            onSignIn={(provider) => router.push(`/settings/accounts/${provider}`)}
             onChange={(patch) => updateSlot(i, patch)}
           />
         ))}
@@ -64,14 +66,14 @@ function SlotCard({
   index: number;
   slot: SlotConfig;
   calendars: SlotCalendar[];
-  accounts: { email: string; authError: string | null }[];
+  accounts: Account[];
   renaming: boolean;
   onRename: () => void;
-  onSignIn: () => void;
+  onSignIn: (provider: Provider) => void;
   onChange: (patch: Partial<SlotConfig>) => void;
 }) {
   const slotCalendars = calendars.filter((c) => slot.calendarIds.includes(c.id));
-  const revoked = new Set(accounts.filter((a) => a.authError).map((a) => a.email));
+  const revoked = new Set(accounts.filter((a) => a.authError).map((a) => `${a.provider}:${a.id}`));
 
   const toggleCalendar = (id: string) => {
     const has = slot.calendarIds.includes(id);
@@ -110,19 +112,20 @@ function SlotCard({
 
       {calendars.length === 0 ? (
         <Text className="px-3 py-3 font-sans text-xs leading-5 text-dim">
-          No calendars yet. Sign an account in under Settings, Accounts.
+          No calendars yet. Sign an account in under Settings, Calendars.
         </Text>
       ) : (
         calendars.map((c) => {
           const checked = slot.calendarIds.includes(c.id);
-          const needsSignIn = revoked.has(c.source);
+          const needsSignIn = revoked.has(`${c.provider}:${c.accountId}`);
+          const sourceLabel = `${providerLabel(c.provider)} · ${c.source}`;
           return (
             <Pressable
               key={c.id}
               onPress={() => toggleCalendar(c.id)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked }}
-              accessibilityLabel={`${c.title}, ${c.source}`}
+              accessibilityLabel={`${c.title}, ${sourceLabel}`}
               className="flex-row items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0">
               <View
                 className={
@@ -135,17 +138,17 @@ function SlotCard({
               <View className="min-w-0 flex-1">
                 <Text className="font-sans-md text-[12.5px] text-foreground">{c.title}</Text>
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   className={
                     needsSignIn
                       ? 'mt-0.5 font-sans text-xs text-muted-foreground'
                       : 'mt-0.5 font-mono text-xs text-dim'
                   }>
-                  {needsSignIn ? 'Sign-in needed; updates stopped' : c.source}
+                  {needsSignIn ? `${sourceLabel} · Sign-in needed; updates stopped` : sourceLabel}
                 </Text>
               </View>
               {needsSignIn ? (
-                <Pressable accessibilityRole="button" onPress={onSignIn}>
+                <Pressable accessibilityRole="button" onPress={() => onSignIn(c.provider)}>
                   <Text className="font-sans text-xs text-pop underline">Sign in</Text>
                 </Pressable>
               ) : null}

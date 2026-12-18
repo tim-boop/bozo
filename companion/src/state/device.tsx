@@ -33,16 +33,24 @@ import { loadLinkState, type LinkRecord } from '../store/linkstate.ts';
 import { catalog, type SlotCalendar } from '../calendar/catalog.ts';
 import { makeReader } from '../calendar/make-reader.ts';
 import { readWindow } from '../calendar/reader.ts';
-import { loadAccounts, patchAccount, type GoogleAccount } from '../store/accounts.ts';
+import { loadAccounts, patchAccount, type Account } from '../store/accounts.ts';
 import { loadGoogleClientId, saveGoogleClientId } from '../store/google-client.ts';
+import { loadMicrosoftClientId, saveMicrosoftClientId } from '../store/microsoft-client.ts';
 import { GoogleAuthError } from '../calendar/google-api.ts';
+import { MicrosoftAuthError } from '../calendar/microsoft-api.ts';
 import {
-  idsForAccount,
-  refreshAccountCalendars,
+  refreshAccountCalendars as refreshGoogleCalendars,
   signInGoogle,
   signOutGoogle,
   type SignInResult,
 } from '../calendar/google-signin.ts';
+import {
+  refreshAccountCalendars as refreshMicrosoftCalendars,
+  signInMicrosoft,
+  signOutMicrosoft,
+} from '../calendar/microsoft-signin.ts';
+import { calendarIdsForAccount } from '../calendar/ids.ts';
+import type { Provider } from '../calendar/providers.ts';
 import { MAX_DAYS_PER_WINDOW } from '../protocol/constants.ts';
 import type { CalDate, DayWindow } from '../protocol/types.ts';
 import {
@@ -83,20 +91,22 @@ export interface DeviceState {
   update: (patch: Partial<Settings>) => void;
   updateSlot: (index: number, patch: Partial<SlotConfig>) => void;
 
-  /** Every signed-in Google account's calendars, in one pickable list. */
+  /** Every signed-in account's calendars, in one pickable list. */
   calendars: SlotCalendar[];
 
-  /* Google accounts signed in to THIS APP through a browser - not to the phone.
-   * See src/calendar/google-signin.ts for why that distinction is the whole feature. */
-  accounts: GoogleAccount[];
+  /* Accounts signed in to THIS APP through a browser - not to the phone. */
+  accounts: Account[];
   accountBusy: boolean;
-  signIn: () => Promise<SignInResult>;
-  signOut: (account: GoogleAccount) => Promise<void>;
-  refreshAccount: (account: GoogleAccount) => Promise<void>;
-  /** The user's own Android OAuth client id, empty until they set one on this
-   *  screen. No build ships a default - see src/store/google-client.ts. */
+  signingProvider: Provider | null;
+  signIn: (provider: Provider) => Promise<SignInResult>;
+  signOut: (account: Account) => Promise<void>;
+  refreshAccount: (account: Account) => Promise<void>;
+  /** The user's own Google OAuth client id, empty until they set one. */
   googleClientId: string;
   setGoogleClientId: (id: string) => Promise<void>;
+  /** The user's own Microsoft Entra Application (client) ID. */
+  microsoftClientId: string;
+  setMicrosoftClientId: (id: string) => Promise<void>;
 
   /** What a sync would send right now, one window per active slot. */
   preview: DayWindow[];
@@ -153,9 +163,11 @@ export function today(now = new Date()): CalDate {
 export function DeviceProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = React.useState(false);
   const [settings, setSettings] = React.useState<Settings>(DEFAULT_SETTINGS);
-  const [accounts, setAccounts] = React.useState<GoogleAccount[]>([]);
+  const [accounts, setAccounts] = React.useState<Account[]>([]);
   const [accountBusy, setAccountBusy] = React.useState(false);
+  const [signingProvider, setSigningProvider] = React.useState<Provider | null>(null);
   const [googleClientId, setGoogleClientIdState] = React.useState('');
+  const [microsoftClientId, setMicrosoftClientIdState] = React.useState('');
   const [preview, setPreview] = React.useState<DayWindow[]>([]);
   const [syncing, setSyncing] = React.useState(false);
   const [lastResult, setLastResult] = React.useState<SyncResult | null>(null);
@@ -259,7 +271,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   /* Only what changes a preview's content: which calendars feed the active slots.
-   * Re-reading on a display-name edit would spend a Google request for nothing. */
+   * Re-reading on a display-name edit would spend a calendar request for nothing. */
   const previewKey = React.useMemo(
     () =>
       activeSlots(settings)
@@ -379,28 +391,42 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     await saveGoogleClientId(trimmed);
   }, []);
 
+  const setMicrosoftClientId = React.useCallback(async (id: string) => {
+    const trimmed = id.trim();
+    setMicrosoftClientIdState(trimmed);
+    await saveMicrosoftClientId(trimmed);
+  }, []);
+
   /* Sign-in runs a browser tab and comes back minutes later; the flag is what
    * stops a second tap opening a second tab over the first. */
-  const signIn = React.useCallback(async (): Promise<SignInResult> => {
-    setAccountBusy(true);
-    try {
-      const result = await signInGoogle();
-      if (result.ok) await loadAccountList();
-      return result;
-    } finally {
-      setAccountBusy(false);
-    }
-  }, [loadAccountList]);
+  const signIn = React.useCallback(
+    async (provider: Provider): Promise<SignInResult> => {
+      setAccountBusy(true);
+      setSigningProvider(provider);
+      try {
+        const result = provider === 'microsoft' ? await signInMicrosoft() : await signInGoogle();
+        if (result.ok) await loadAccountList();
+        return result;
+      } finally {
+        setSigningProvider(null);
+        setAccountBusy(false);
+      }
+    },
+    [loadAccountList]
+  );
 
   /* Signing out prunes the slots too. A slot left pointing at a calendar nothing
    * can read is not merely dead config: readWindow would keep returning its days as
    * empty, and the board would take that for a genuinely empty day. */
   const signOut = React.useCallback(
-    async (account: GoogleAccount) => {
+    async (account: Account) => {
       setAccountBusy(true);
       try {
-        const orphaned = new Set(idsForAccount(account));
-        const list = await signOutGoogle(account);
+        const orphaned = new Set(calendarIdsForAccount(account));
+        const list =
+          account.provider === 'microsoft'
+            ? await signOutMicrosoft(account)
+            : await signOutGoogle(account);
         setAccounts(list);
         accountsRef.current = list;
         const current = settingsRef.current;
@@ -416,21 +442,24 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     [write]
   );
 
-  /* Google's calendar list changes without telling anyone - a calendar shared with
-   * you appears in it. Manual rather than polled: it costs a request, and the only
-   * moment it matters is when someone is looking at the picker wondering where a
-   * calendar is. */
-  const refreshAccount = React.useCallback(async (account: GoogleAccount) => {
+  /* A provider's calendar list changes without telling anyone - a calendar shared
+   * with you appears in it. Manual rather than polled: it costs a request, and the
+   * only moment it matters is when someone is looking at the picker wondering where
+   * a calendar is. */
+  const refreshAccount = React.useCallback(async (account: Account) => {
     setAccountBusy(true);
     try {
-      const list = await refreshAccountCalendars(account);
+      const list =
+        account.provider === 'microsoft'
+          ? await refreshMicrosoftCalendars(account)
+          : await refreshGoogleCalendars(account);
       setAccounts(list);
       accountsRef.current = list;
     } catch (err) {
       /* A network failure is weather, not a dead grant. Persisting it as
        * authError made the account ask for a sign-in it did not need. */
-      if (!(err instanceof GoogleAuthError)) return;
-      const list = await patchAccount(account.id, { authError: err.message });
+      if (!(err instanceof GoogleAuthError) && !(err instanceof MicrosoftAuthError)) return;
+      const list = await patchAccount(account.provider, account.id, { authError: err.message });
       setAccounts(list);
       accountsRef.current = list;
     } finally {
@@ -483,6 +512,7 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
 
       await loadAccountList();
       setGoogleClientIdState(await loadGoogleClientId());
+      setMicrosoftClientIdState(await loadMicrosoftClientId());
 
       setReady(true);
       /* A note pulled by the headless link while this app was closed may have
@@ -572,11 +602,14 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
     calendars,
     accounts,
     accountBusy,
+    signingProvider,
     signIn,
     signOut,
     refreshAccount,
     googleClientId,
     setGoogleClientId,
+    microsoftClientId,
+    setMicrosoftClientId,
     preview,
     refreshPreview,
     board,

@@ -120,7 +120,7 @@ function renderPanelFace(day, fg, bg) {
   };
   const time = (event, top, height) => {
     out.push(
-      `<text x="${timeX}" y="${top + height / 2}" text-anchor="end" dominant-baseline="central" font-family="${C.mono}" font-size="${FONT_SMALL}" fill="${fg}">${esc(event.startMin === 0 ? 'all' : time12(event.startMin))}</text>`
+      `<text x="${timeX}" y="${top + height / 2}" text-anchor="end" dominant-baseline="central" font-family="${C.mono}" font-size="${FONT_SMALL}" fill="${fg}">${esc(event.allDay ? 'All day' : time12(event.startMin))}</text>`
     );
   };
 

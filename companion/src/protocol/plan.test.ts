@@ -81,10 +81,12 @@ test('days the device has never seen count as dirty', () => {
 });
 
 test('a real content edit is detected through the signature', () => {
-  const before = local(3, () => [{ startMin: 540, title: 'Standup' }]);
+  const before = local(3, () => [{ startMin: 540, allDay: false, title: 'Standup' }]);
   const digest = digestOf(before);
   const after = local(3, (i) =>
-    i === 1 ? [{ startMin: 540, title: 'Standup (moved)' }] : [{ startMin: 540, title: 'Standup' }]
+    i === 1
+      ? [{ startMin: 540, allDay: false, title: 'Standup (moved)' }]
+      : [{ startMin: 540, allDay: false, title: 'Standup' }]
   );
   const plan = planSync(after, digest);
   assert.equal(plan.window?.days.length, 1);
@@ -100,8 +102,8 @@ test('a span is capped at MAX_DAYS_PER_WINDOW', () => {
 test('a digest for the OTHER slot is ignored, not trusted', () => {
   // Trusting it would mark every day clean against a different calendar's hashes -
   // the panel would then show slot 1's stale events under slot 0's name forever.
-  const win = local(4, () => [{ startMin: 540, title: 'Standup' }], 0);
-  const other = digestOf(local(4, () => [{ startMin: 540, title: 'Standup' }], 1));
+  const win = local(4, () => [{ startMin: 540, allDay: false, title: 'Standup' }], 0);
+  const other = digestOf(local(4, () => [{ startMin: 540, allDay: false, title: 'Standup' }], 1));
   const plan = planSync(win, other);
   assert.equal(plan.reason, 'no-digest');
   assert.equal(plan.window?.days.length, 4);
@@ -114,6 +116,7 @@ test('a span is trimmed from the far end to fit MAX_WINDOW_BYTES', () => {
   const heavy = local(MAX_DAYS_PER_WINDOW, () =>
     Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
       startMin: e * 45,
+      allDay: false,
       title: 'x'.repeat(TITLE_BYTES),
     }))
   );

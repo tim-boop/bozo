@@ -20,7 +20,7 @@ namespace data {
  * Little-endian throughout, which is free on this chip. See
  * docs/project_notes/ble_companion.md for the field-by-field spec. */
 
-constexpr uint8_t kWireVersion = 1;
+constexpr uint8_t kWireVersion = 2;
 
 /* All four are mirrors of the phone's constants, which are themselves mirrors of
  * model/event.h. They are NOT free parameters. */

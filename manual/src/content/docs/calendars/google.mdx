@@ -1,0 +1,102 @@
+---
+title: Google Calendar
+description: Connect a read-only Google account using your own Google Cloud project.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Google calendars come straight from the Calendar REST API, read-only. You create
+your own Google Cloud project and paste its Android client ID into the app; bozo
+ships no credentials and has no client secret.
+
+## What you need
+
+- A Google account (personal or Workspace)
+- About 10 minutes on a desktop browser
+- The companion app installed and a board to sync with
+
+## 1. Create a Google Cloud project
+
+Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a
+project:
+
+1. Click the project dropdown at the top → **New Project**.
+2. Give it a name like `bozo` and click **Create**.
+
+## 2. Enable the Calendar API
+
+1. Go to **APIs & Services → Library**.
+2. Search for **Google Calendar API**, open it, and click **Enable**.
+
+## 3. Configure the OAuth consent screen
+
+Open **APIs & Services → OAuth consent screen**. This opens the **Google Auth
+platform** experience.
+
+1. Click **Get started**.
+2. Set **App name** to `bozo`, pick your **User support email**, choose
+   **External** for the audience, enter a **Contact Information** email, and
+   click **Create**.
+3. In the left sidebar, open **Branding**. Google requires a few fields even
+   though they are not marked with an asterisk:
+   - **Application home page:** your own domain or a placeholder such as
+     `https://example.com`
+   - **Application privacy policy link:** the same
+   - **Authorized domains:** the matching domain, e.g. `example.com`
+   - Leave **App logo** and **Application terms of service link** blank, then
+     click **Save**.
+4. Open **Data Access → Add or remove scopes**, paste
+   `https://www.googleapis.com/auth/calendar.readonly`, tick it, click
+   **Update**, then **Save**.
+5. Open **Audience** and click **Publish app → Push to production** so the
+   publishing status reads **In production**.
+
+<Aside type="caution" title="Do not leave the app in Testing">
+  While the consent screen is in **Testing**, Google expires your refresh token
+  every 7 days. On the board that looks like the display quietly stopped
+  updating: it keeps showing its last synced days and nothing says why. The
+  **Calendars** screen in the app eventually badges the account **Sign-in
+  needed**.
+</Aside>
+
+Unverified is fine at this scale. You will see a warning screen on first
+sign-in, and there is a 100-user cap. Verification is only about publishing to
+strangers.
+
+## 4. Create the Android OAuth client
+
+1. Go to **APIs & Services → Credentials → + Create credentials → OAuth client
+   ID**.
+2. Set **Application type** to **Android**.
+3. Fill in:
+   - **Package name:** `io.github.timboop.bozo`
+   - **SHA-1 certificate fingerprint:** generate your own and paste it in
+     (Google requires every Cloud project to have a unique SHA-1). Run:
+
+     ```bash
+     openssl rand -hex 20 | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'
+     ```
+
+     It will output 20 colon-separated hex pairs looking something like
+     `A1:B2:C3:...:F0`.
+4. Expand **Advanced settings** and tick **Enable Custom URI Scheme**. This is
+   required so the browser sign-in can redirect back to the app.
+5. Click **Create** and copy the generated **Client ID** (it ends in
+   `.apps.googleusercontent.com`).
+
+## 5. Paste the client ID into the app
+
+1. In the companion app, open **Settings → Calendars → Providers → Google**.
+2. Paste the Client ID into **Client ID** and tap **Save**.
+3. Tap **Sign in with Google** and complete the sign-in in the browser Custom
+   Tab.
+
+Once you finish, the account appears under **Signed in** on the **Calendars**
+screen. Open **Slots** and tick the calendars you want on the board.
+
+## What sign-out does
+
+Signing out on **Settings → Calendars** deletes the refresh token from the
+Keystore, drops that account's cached days, and prunes its calendars from every
+slot. It does **not** revoke the grant at Google's end. Revoke it at
+[myaccount.google.com](https://myaccount.google.com/) if you want that too.

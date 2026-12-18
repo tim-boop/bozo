@@ -1,0 +1,44 @@
+---
+title: Voice notes
+description: Record short notes on the board, transcribe them on the phone, and keep them in the app.
+---
+
+Hold the **bottom button** (`PWR`) on the board for about half a second to
+record. Release to stop, or let the 10-second limit stop it for you. The board
+records and displays the note; the phone does the transcription.
+
+## On-device transcription
+
+Open the **NOTES** tab in the companion app and tap **SET UP** (or go to
+**Settings → Transcription**). Download a model:
+
+- **Whisper Tiny (Q5)** (~32 MB): fastest
+- **Whisper Base (Q5)** (~60 MB): more accurate
+
+The model runs entirely on the phone. No audio is uploaded anywhere.
+
+## How notes move between board and phone
+
+- The audio is stored on the board. When the phone is connected it pulls the
+  note over Bluetooth and transcribes it on-device.
+- The transcript is sent back to the board when the phone is connected. If that
+  fails, the note stays on the board and syncs the next time the phone connects.
+- The board only deletes the audio after the phone has received it.
+- The board can hold well over 100 local voice notes before running out of
+  space, even without an SD card. There are no counters or warnings for notes
+  that have not synced yet.
+
+## In the app
+
+In the **NOTES** tab, tap a note to play it and open its transcript; hold a
+note to select it, then copy or delete the selection.
+
+Transcribed notes can also be sent to [Todoist](/integrations/todoist/).
+
+## What it is for
+
+Voice notes are meant for short thoughts and quick reminders. They are the kind
+of thing you would otherwise forget before unlocking the phone. The 10-second limit
+is deliberate; the feature is not built for long meetings, lectures, or
+background listening. Transcription is mainly to help identify which note is
+which, so it may not be perfect depending on the model.

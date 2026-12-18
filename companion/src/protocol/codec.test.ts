@@ -33,7 +33,7 @@ import { STATUS_HEAD_BYTES, STATUS_TAIL_BYTES } from './constants.ts';
 import { BoardState } from './types.ts';
 import type { DayWindow } from './types.ts';
 
-const day = (n: number, events: { startMin: number; title: string }[]) => ({
+const day = (n: number, events: { startMin: number; allDay: boolean; title: string }[]) => ({
   date: { year: 2026, month: 8, day: n },
   events,
   signature: eventListSignature(events),
@@ -44,11 +44,11 @@ const window1: DayWindow = {
   from: { year: 2026, month: 8, day: 22 },
   days: [
     day(22, [
-      { startMin: 540, title: 'Standup' },
-      { startMin: 780, title: 'Lunch with Ada' },
+      { startMin: 540, allDay: false, title: 'Standup' },
+      { startMin: 780, allDay: false, title: 'Lunch with Ada' },
     ]),
     day(23, []),
-    day(24, [{ startMin: 0, title: 'All-day offsite' }]),
+    day(24, [{ startMin: 0, allDay: true, title: 'All-day offsite' }]),
   ],
 };
 
@@ -61,6 +61,25 @@ test('window round-trips', () => {
   assert.deepEqual(out.days[1].events, []);
   // Dates are implied by position, not transmitted per day.
   assert.deepEqual(out.days[2].date, { year: 2026, month: 8, day: 24 });
+});
+
+test('all-day flag round-trips and differs from a timed midnight event', () => {
+  const win: DayWindow = {
+    slot: 0,
+    from: { year: 2026, month: 8, day: 22 },
+    days: [
+      day(22, [
+        { startMin: 0, allDay: true, title: 'Offsite' },
+        { startMin: 0, allDay: false, title: 'Midnight launch' },
+      ]),
+    ],
+  };
+  const out = decodeWindow(encodeWindow(win));
+  assert.deepEqual(out.days[0].events, win.days[0].events);
+  assert.notEqual(
+    eventListSignature([{ startMin: 0, allDay: true, title: 'Offsite' }]),
+    eventListSignature([{ startMin: 0, allDay: false, title: 'Offsite' }])
+  );
 });
 
 test('windowByteLength matches what encodeWindow produces', () => {
@@ -80,8 +99,8 @@ test('events are sorted defensively on encode', () => {
     from: { year: 2026, month: 8, day: 22 },
     days: [
       day(22, [
-        { startMin: 900, title: 'Late' },
-        { startMin: 60, title: 'Early' },
+        { startMin: 900, allDay: false, title: 'Late' },
+        { startMin: 60, allDay: false, title: 'Early' },
       ]),
     ],
   };
@@ -105,7 +124,7 @@ test('over-long titles survive a round-trip as their truncated form', () => {
   const win: DayWindow = {
     slot: 0,
     from: { year: 2026, month: 8, day: 22 },
-    days: [day(22, [{ startMin: 540, title: 'x'.repeat(200) }])],
+    days: [day(22, [{ startMin: 540, allDay: false, title: 'x'.repeat(200) }])],
   };
   const out = decodeWindow(encodeWindow(win));
   assert.equal(out.days[0].events[0].title, 'x'.repeat(TITLE_BYTES));
@@ -120,6 +139,7 @@ test('a maximal single day encodes and decodes', () => {
         1,
         Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
           startMin: e * 45,
+          allDay: false,
           title: `Event ${e}`,
         }))
       ),
@@ -137,6 +157,7 @@ test('a window past MAX_WINDOW_BYTES is refused rather than half-stored', () => 
       1 + i,
       Array.from({ length: MAX_EVENTS_PER_DAY }, (_, e) => ({
         startMin: e * 45,
+        allDay: false,
         title: 'x'.repeat(TITLE_BYTES),
       }))
     )
@@ -171,7 +192,11 @@ test('framing round-trips a multi-frame window', () => {
   const days = Array.from({ length: MAX_DAYS_PER_WINDOW }, (_, i) =>
     day(
       1 + i,
-      Array.from({ length: 8 }, (_, e) => ({ startMin: e * 90, title: `Meeting ${e}` }))
+      Array.from({ length: 8 }, (_, e) => ({
+        startMin: e * 90,
+        allDay: false,
+        title: `Meeting ${e}`,
+      }))
     )
   );
   const win: DayWindow = { slot: 1, from: { year: 2026, month: 9, day: 1 }, days };

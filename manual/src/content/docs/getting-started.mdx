@@ -1,0 +1,136 @@
+---
+title: Getting started
+description: Assemble the board, flash the firmware, pair the companion app and connect a calendar.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+bozo is a pocketable e-paper calendar with two buttons and around four days of
+battery. It shows one day of events, paged with the buttons, and gets its
+calendar data over Bluetooth from the Android companion app.
+
+This guide takes you through assembling and flashing the board, pairing the
+device, and signing in to a calendar.
+
+## What you need
+
+- **Waveshare ESP32-C6-ePaper-1.54** board and its included single-cell LiPo
+  battery
+- A **USB-C data cable** (not a charge-only cable)
+- An **Android phone**
+- A desktop running **Chrome or Edge** for the web flasher
+- A Google and/or Microsoft account for your calendars
+- Optional: a Todoist account if you want voice notes turned into tasks
+
+## 1. Connect the battery
+
+1. Unscrew the back cover with a small Phillips-head screwdriver.
+2. Plug the included LiPo battery into the white battery connector on the board.
+3. Close the case back up.
+
+## 2. Flash the firmware
+
+Open the [bozo Web Flasher](https://tim-boop.github.io/bozo/) in desktop **Chrome**
+or **Edge**. Firefox and mobile browsers do not support Web Serial.
+
+1. Plug the board into your computer with the USB-C data cable.
+2. Pick the latest version in the **FIRMWARE** dropdown.
+3. Click **CONNECT A BOARD**, choose the USB serial port
+   (`USB JTAG/serial debug unit`) in the browser pop-up, and click **Connect**.
+4. Click **Install bozo**, confirm the erase prompt, and wait around a minute
+   for the flash to finish.
+
+A freshly flashed board boots with pairing already open and shows `PAIRING` on
+the screen.
+
+## 3. Install the companion app
+
+On your Android phone, open the
+[latest GitHub Release](https://github.com/tim-boop/bozo/releases/latest) and
+download the `.apk` file under **Assets**. Open it to install it, allowing
+installs from your browser if Android prompts you.
+
+## 4. Pair the board
+
+If you are pairing a new phone later, put the board into pairing mode first:
+
+1. Hold the **top button** (`BOOT`, sun icon) for about a second to cycle the
+   bottom-left mode flag through `DAY` → `EVT` → `SRC` → `BLUETOOTH`.
+2. On the `BLUETOOTH` screen, tap either button so the centre badge changes
+   from `OFF` to `PAIRING`. A board that has bonded with a phone always boots
+   with pairing closed.
+
+Then pair from the companion app:
+
+1. Open the **bozo** app and go to **Settings → Display**. Optionally set your
+   phone's label under **This phone → Name**; it appears on the board's
+   Bluetooth screen.
+2. Under **Found nearby** (pull down to rescan), tap **Pair** next to `bozo`,
+   confirm **Pair** in the dialog, and accept the Android Bluetooth prompt.
+3. If a banner says Android may stop the display reaching this phone, tap
+   **ALLOW**. This exempts bozo from battery optimisation so overnight syncs
+   keep working.
+
+## 5. Add a calendar
+
+Open **Settings → Calendars**. Google and Microsoft are available and read-only.
+You can sign into either, both, or several accounts of the same provider.
+
+Each provider needs **your own app registration**. The app ships no baked-in
+credentials. Choose the guide for the provider you use:
+
+<CardGrid>
+  <LinkCard
+    title="Google Calendar"
+    href="/calendars/google/"
+    description="Create a Google Cloud project, enable the Calendar API, and create an Android OAuth client."
+  />
+  <LinkCard
+    title="Microsoft Calendar"
+    href="/calendars/microsoft/"
+    description="Register an Entra app for Outlook.com or Microsoft 365 and connect it with PKCE."
+  />
+</CardGrid>
+
+Once an account is signed in:
+
+1. Open the **Slots** tab and choose **Slot 1** (and optionally **Slot 2**).
+2. Flip the slot on, rename it if you like, and tick the calendars you want
+   merged into that slot.
+3. Rows are labelled by provider and account (`Google · you@example.com`,
+   `Microsoft · you@example.com`), so one slot can mix both providers.
+
+For the full model (slots, caching, and what **Sign-in needed** means), see
+[Calendars](/calendars/).
+
+## 6. Optional extras
+
+### Voice notes
+
+Open the **NOTES** tab and tap **SET UP** (or go to **Settings →
+Transcription**). Download **Whisper Tiny (Q5)** (~32 MB) for the fastest
+transcription, or **Whisper Base (Q5)** (~60 MB) if you want more accuracy. The
+model runs on the phone; no audio is uploaded.
+
+Hold the **bottom button** (`PWR`) on the board for about half a second to
+record, and release to stop (it stops on its own at 10 seconds). See
+[Voice notes](/using/voice-notes/) for the details.
+
+### Todoist
+
+If you want transcribed voice notes to become Todoist tasks, open **Settings →
+Integrations → Todoist**, paste a personal API token, and choose a destination
+project. See [Todoist](/integrations/todoist/) for the walkthrough.
+
+## Using the buttons
+
+With the screen facing you and the two side buttons on the right edge:
+
+- **Top button (`BOOT`, sun icon):** tap for previous; hold for about a second
+  to cycle the control layer (`DAY` → `EVT` → `SRC` → `BLUETOOTH`).
+- **Bottom button (`PWR`, power symbol):** tap for next; press to wake from
+  sleep (the waking press is swallowed, so it does not also page); hold for
+  about half a second to record a voice note.
+- **Both buttons:** hold together for about 1.5 seconds to power off.
+
+Read more in [The board](/using/board/).

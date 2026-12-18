@@ -58,6 +58,7 @@ describe('calendar ids', () => {
   it('round-trips a google id and rejects a bare one', () => {
     const id = googleCalendarId('117', 'team@group.v.calendar.google.com');
     assert.deepEqual(parseCalendarId(id), {
+      provider: 'google',
       accountId: '117',
       calendarId: 'team@group.v.calendar.google.com',
     });
@@ -69,7 +70,7 @@ describe('googleReader', () => {
   it('places a timed event on its local day, in minutes from local midnight', async () => {
     stubEvents([{ summary: 'Standup', start: { dateTime: '2026-09-18T09:30:00Z' } }]);
     const days = await reader().readRange(0, FROM, 3);
-    assert.deepEqual(days[1], [{ startMin: 9 * 60 + 30, title: 'Standup' }]);
+    assert.deepEqual(days[1], [{ startMin: 9 * 60 + 30, allDay: false, title: 'Standup' }]);
     assert.deepEqual(days[0], []);
   });
 
@@ -82,7 +83,13 @@ describe('googleReader', () => {
       days.map((d) => d.length),
       [0, 1, 1, 0]
     );
-    assert.equal(days[1][0].startMin, 0);
+    assert.deepEqual(days[1][0], { startMin: 0, allDay: true, title: 'Offsite' });
+  });
+
+  it('keeps a timed midnight event distinct from an all-day event', async () => {
+    stubEvents([{ summary: 'Midnight launch', start: { dateTime: '2026-09-17T00:00:00Z' } }]);
+    const days = await reader().readRange(0, FROM, 1);
+    assert.deepEqual(days[0], [{ startMin: 0, allDay: false, title: 'Midnight launch' }]);
   });
 
   it('drops cancelled instances and titles the untitled', async () => {
@@ -91,7 +98,7 @@ describe('googleReader', () => {
       { start: { dateTime: '2026-09-17T11:00:00Z' } },
     ]);
     const days = await reader().readRange(0, FROM, 1);
-    assert.deepEqual(days[0], [{ startMin: 11 * 60, title: '(no title)' }]);
+    assert.deepEqual(days[0], [{ startMin: 11 * 60, allDay: false, title: '(no title)' }]);
   });
 
   it('caches every day of the span, including the empty ones', async () => {
@@ -105,7 +112,7 @@ describe('googleReader', () => {
   // A failed fetch must fall back to cache rather than sending an empty day
   // whose signature the board would persist as current.
   it('falls back to the cache when the request fails', async () => {
-    const cached = [{ startMin: 600, title: 'From cache' }];
+    const cached = [{ startMin: 600, allDay: false, title: 'From cache' }];
     const { cache } = memoryCache({ [key('cal-a', FROM)]: cached });
     stubEvents([], { fail: true });
     const days = await reader({ cache }).readRange(0, FROM, 1);
@@ -114,7 +121,9 @@ describe('googleReader', () => {
 
   it('reports a dead token once, and still answers from the cache', async () => {
     const seen: (string | null)[] = [];
-    const { cache } = memoryCache({ [key('cal-a', FROM)]: [{ startMin: 60, title: 'Old' }] });
+    const { cache } = memoryCache({
+      [key('cal-a', FROM)]: [{ startMin: 60, allDay: false, title: 'Old' }],
+    });
     const r = googleReader({
       slotCalendarIds: [['cal-a']],
       tokens: {
@@ -127,7 +136,7 @@ describe('googleReader', () => {
     });
     const days = await r.readRange(0, FROM, 1);
     assert.deepEqual(seen, ['invalid_grant']);
-    assert.deepEqual(days[0], [{ startMin: 60, title: 'Old' }]);
+    assert.deepEqual(days[0], [{ startMin: 60, allDay: false, title: 'Old' }]);
   });
 
   it('asks for nothing at all when the slot has no google calendars', async () => {

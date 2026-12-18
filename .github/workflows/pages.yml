@@ -9,6 +9,7 @@ on:
       - ".github/workflows/pages.yml"
   release:
     types: [published]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -22,6 +23,9 @@ concurrency:
 
 jobs:
   build:
+    # This tree is also the private source, where there is no Pages site; only
+    # the public copy has one to deploy to.
+    if: github.repository == 'tim-boop/bozo'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

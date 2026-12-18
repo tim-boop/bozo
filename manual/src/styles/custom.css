@@ -1,0 +1,494 @@
+/* Paper and Ink for the manual. Tokens follow ../DESIGN.md and
+ * ../webflasher/index.html: two grounds, hairline borders, no shadows, and
+ * mustard as the single chromatic pop. */
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('../assets/fonts/instrument-sans-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../assets/fonts/fraunces-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bozo-bg: #000000;
+  --bozo-card: #0d0c0b;
+  --bozo-tint: #15130f;
+  --bozo-ink: #f6f1e6;
+  --bozo-muted: #aca497;
+  --bozo-dim: #8b8478;
+  --bozo-hairline: #1f1c18;
+  --bozo-signal: hsl(40 78% 61%);
+  --bozo-signal-hover: hsl(40 78% 66%);
+  --bozo-on-signal: #0d0c0b;
+  --bozo-fault: hsl(10 100% 73%);
+  --bozo-success: hsl(140 25% 63%);
+
+  --sl-color-white: var(--bozo-ink);
+  --sl-color-gray-1: var(--bozo-ink);
+  --sl-color-gray-2: var(--bozo-muted);
+  --sl-color-gray-3: var(--bozo-dim);
+  --sl-color-gray-4: #5c574e;
+  --sl-color-gray-5: var(--bozo-hairline);
+  --sl-color-gray-6: var(--bozo-card);
+  --sl-color-gray-7: var(--bozo-tint);
+  --sl-color-black: var(--bozo-bg);
+
+  --sl-color-text: var(--bozo-ink);
+  --sl-color-text-accent: var(--bozo-signal);
+  --sl-color-text-invert: var(--bozo-on-signal);
+  --sl-color-bg: var(--bozo-bg);
+  --sl-color-bg-nav: var(--bozo-bg);
+  --sl-color-bg-sidebar: var(--bozo-bg);
+  --sl-color-bg-inline-code: var(--bozo-tint);
+  --sl-color-bg-accent: var(--bozo-signal);
+  --sl-color-hairline: var(--bozo-hairline);
+  --sl-color-hairline-light: var(--bozo-hairline);
+  --sl-color-hairline-shade: var(--bozo-bg);
+  --sl-color-accent-low: var(--bozo-tint);
+  --sl-color-accent: var(--bozo-signal);
+  --sl-color-accent-high: var(--bozo-signal-hover);
+  --sl-color-backdrop-overlay: rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bozo-bg: #fefdfa;
+  --bozo-card: #fffefb;
+  --bozo-tint: #f4f1e8;
+  --bozo-ink: #15130f;
+  --bozo-muted: #625d52;
+  --bozo-dim: #6f6a5e;
+  --bozo-hairline: #e1dbce;
+  --bozo-signal: hsl(42 89% 29%);
+  --bozo-signal-hover: hsl(42 89% 25%);
+  --bozo-on-signal: #ffffff;
+  --bozo-fault: #a9362a;
+  --bozo-success: hsl(145 26% 34%);
+
+  --sl-color-white: var(--bozo-ink);
+  --sl-color-gray-1: var(--bozo-ink);
+  --sl-color-gray-2: var(--bozo-muted);
+  --sl-color-gray-3: var(--bozo-dim);
+  --sl-color-gray-4: #8a8478;
+  --sl-color-gray-5: var(--bozo-hairline);
+  --sl-color-gray-6: #f4f1e8;
+  --sl-color-gray-7: #fbf9f3;
+  --sl-color-black: var(--bozo-bg);
+
+  --sl-color-text: var(--bozo-ink);
+  --sl-color-text-accent: var(--bozo-signal);
+  --sl-color-text-invert: var(--bozo-on-signal);
+  --sl-color-bg: var(--bozo-bg);
+  --sl-color-bg-nav: var(--bozo-bg);
+  --sl-color-bg-sidebar: var(--bozo-bg);
+  --sl-color-bg-inline-code: var(--bozo-tint);
+  --sl-color-bg-accent: var(--bozo-signal);
+  --sl-color-hairline: var(--bozo-hairline);
+  --sl-color-hairline-light: var(--bozo-hairline);
+  --sl-color-hairline-shade: var(--bozo-hairline);
+  --sl-color-accent-low: var(--bozo-tint);
+  --sl-color-accent: var(--bozo-signal);
+  --sl-color-accent-high: var(--bozo-signal-hover);
+  --sl-color-backdrop-overlay: rgba(21, 19, 15, 0.5);
+}
+
+:root {
+  --sl-font: 'Instrument Sans', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --sl-content-width: 48rem;
+  --sl-sidebar-width: 17.5rem;
+  --sl-line-height: 1.6;
+  --sl-text-base: 15px;
+  --sl-text-body: 15px;
+  --sl-text-h1: 34px;
+  --sl-text-h2: 28px;
+  --sl-text-h3: 18px;
+  --sl-text-h4: 16px;
+  --sl-text-h5: 15px;
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Header */
+
+header.header {
+  border-bottom: 1px solid var(--bozo-hairline);
+  background-color: var(--bozo-bg);
+}
+
+.site-title {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: -0.03em;
+  color: var(--bozo-ink);
+}
+
+.site-title:hover {
+  color: var(--bozo-signal);
+}
+
+/* Sidebar */
+
+.sidebar-pane {
+  border-inline-end: 1px solid var(--bozo-hairline);
+  background-color: var(--bozo-bg);
+}
+
+.sidebar-content {
+  font-size: 13px;
+}
+
+.sidebar-content a {
+  color: var(--bozo-muted);
+  border-radius: 6px;
+  padding-block: 0.3rem;
+}
+
+.sidebar-content a:hover {
+  color: var(--bozo-ink);
+  background: transparent;
+}
+
+.sidebar-content a[aria-current='page'] {
+  color: var(--bozo-ink);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--bozo-signal);
+  border-radius: 0;
+}
+
+.sidebar-content .group-label,
+.sidebar-content .group-label .large {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--bozo-dim);
+}
+
+/* Typography */
+
+/* The page title carries the hatched masthead: JetBrains Mono 700 over
+ * 45-degree hatching, with a background-coloured stroke halo around glyphs. */
+.content-panel h1 {
+  --hatch-gap: 17px;
+
+  position: relative;
+  display: inline-block;
+  padding: 0.125em 0.16em;
+  margin-inline: -0.16em;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  color: var(--bozo-ink);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--bozo-ink) 45%, transparent) 0 1px,
+    transparent 1px var(--hatch-gap)
+  );
+  -webkit-text-stroke: 0.162em var(--bozo-bg);
+  paint-order: stroke fill;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.sl-markdown-content h2 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.65rem;
+  letter-spacing: -0.01em;
+  color: var(--bozo-ink);
+}
+
+.sl-markdown-content h3 {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: 0;
+  color: var(--bozo-ink);
+}
+
+.sl-markdown-content :is(h4, h5, h6) {
+  color: var(--bozo-ink);
+}
+
+.sl-markdown-content {
+  line-height: 1.6;
+}
+
+.sl-markdown-content strong {
+  font-weight: 600;
+  color: var(--bozo-ink);
+}
+
+.sl-markdown-content a:not(.sl-link-card a) {
+  color: var(--bozo-signal);
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, var(--bozo-signal) 45%, transparent);
+}
+
+.sl-markdown-content a:not(.sl-link-card a):hover {
+  text-decoration-color: currentColor;
+}
+
+.sl-markdown-content hr {
+  border-color: var(--bozo-hairline);
+}
+
+/* Code */
+
+.sl-markdown-content :not(pre) > code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.85em;
+  padding: 0.08em 0.35em;
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 4px;
+  background-color: var(--bozo-card);
+  color: var(--bozo-ink);
+}
+
+.expressive-code .frame {
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 8px;
+  box-shadow: none;
+  background-color: var(--bozo-card);
+}
+
+.expressive-code .frame pre {
+  border-radius: 8px;
+}
+
+.expressive-code .copy button {
+  border-radius: 4px;
+}
+
+/* Tables */
+
+.sl-markdown-content table {
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.sl-markdown-content :is(th, td) {
+  border-color: var(--bozo-hairline);
+}
+
+.sl-markdown-content th {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--bozo-muted);
+  background-color: var(--bozo-card);
+}
+
+/* Link cards */
+
+.sl-link-card {
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 18px;
+  padding: 1.15rem 1.25rem;
+  background-color: var(--bozo-card);
+  box-shadow: none;
+}
+
+.sl-link-card:hover {
+  background-color: var(--bozo-card);
+  border-color: var(--bozo-signal);
+}
+
+.sl-link-card .title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: var(--bozo-ink);
+}
+
+.sl-link-card .description {
+  color: var(--bozo-muted);
+  font-size: 13px;
+}
+
+.sl-link-card .icon {
+  color: var(--bozo-muted);
+}
+
+.sl-link-card:hover .icon {
+  color: var(--bozo-signal);
+}
+
+/* Asides: keep them quiet and hairline-based. */
+
+.starlight-aside {
+  border-inline-start: 2px solid var(--bozo-signal);
+  border-radius: 0 8px 8px 0;
+  background-color: var(--bozo-card);
+  color: var(--bozo-ink);
+  font-size: 13px;
+  padding: 0.9rem 1rem;
+}
+
+.starlight-aside--note {
+  --sl-color-asides-text-accent: var(--bozo-ink);
+  --sl-color-asides-border: var(--bozo-signal);
+  background-color: var(--bozo-card);
+}
+
+.starlight-aside--tip {
+  --sl-color-asides-text-accent: var(--bozo-ink);
+  --sl-color-asides-border: var(--bozo-success);
+  background-color: var(--bozo-card);
+}
+
+.starlight-aside--caution {
+  --sl-color-asides-text-accent: var(--bozo-ink);
+  --sl-color-asides-border: var(--bozo-signal);
+  background-color: var(--bozo-card);
+}
+
+.starlight-aside--danger {
+  --sl-color-asides-text-accent: var(--bozo-ink);
+  --sl-color-asides-border: var(--bozo-fault);
+  background-color: var(--bozo-card);
+}
+
+.starlight-aside__title {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.starlight-aside__content a {
+  color: var(--bozo-signal) !important;
+}
+
+/* Search and theme toggle */
+
+button[data-open-modal] {
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 8px;
+  background-color: var(--bozo-card);
+  color: var(--bozo-muted);
+  font-size: 13px;
+}
+
+button[data-open-modal]:hover {
+  border-color: var(--bozo-muted);
+  color: var(--bozo-ink);
+}
+
+.bozo-finish {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  font: 500 13px/18px 'Instrument Sans', system-ui, sans-serif;
+  color: var(--bozo-muted);
+  background: transparent;
+  border: 1px solid var(--bozo-hairline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bozo-finish:hover {
+  color: var(--bozo-ink);
+  border-color: var(--bozo-muted);
+}
+
+.bozo-finish svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.bozo-finish-label {
+  display: inline;
+}
+
+.bozo-finish-moon,
+.bozo-finish-ink {
+  display: none;
+}
+
+:root[data-theme='light'] .bozo-finish-sun,
+:root[data-theme='light'] .bozo-finish-paper {
+  display: none;
+}
+
+:root[data-theme='light'] .bozo-finish-moon {
+  display: block;
+}
+
+:root[data-theme='light'] .bozo-finish-ink {
+  display: inline;
+}
+
+/* Right-hand table of contents */
+
+.right-sidebar {
+  border-inline-start: 1px solid var(--bozo-hairline);
+}
+
+starlight-toc a {
+  color: var(--bozo-dim);
+  font-size: 13px;
+}
+
+starlight-toc a:hover,
+starlight-toc a[aria-current='true'] {
+  color: var(--bozo-signal);
+}
+
+/* Small finishing touches */
+
+.sl-markdown-content ul,
+.sl-markdown-content ol {
+  padding-inline-start: 1.35rem;
+}
+
+.sl-markdown-content li::marker {
+  color: var(--bozo-dim);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--bozo-signal) 30%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bozo-signal);
+  outline-offset: 2px;
+}

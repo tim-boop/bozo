@@ -257,7 +257,7 @@ test('a note pulled during a calendar sync does not disturb the calendar', async
   const result = await runSync({
     transport: board,
     reader: fixtureReader({
-      '2026-8-22': [{ startMin: 540, title: 'Standup' }],
+      '2026-8-22': [{ startMin: 540, allDay: false, title: 'Standup' }],
     }),
     from: { year: 2026, month: 8, day: 22 },
     dayCount: 3,

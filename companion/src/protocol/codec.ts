@@ -49,7 +49,7 @@ export function windowByteLength(win: DayWindow): number {
   let n = WINDOW_HEADER;
   for (const day of win.days) {
     n += 5; // eventCount + signature
-    for (const ev of day.events) n += 3 + truncateUtf8(ev.title, TITLE_BYTES).length;
+    for (const ev of day.events) n += 4 + truncateUtf8(ev.title, TITLE_BYTES).length;
   }
   return n;
 }
@@ -103,6 +103,7 @@ export function encodeWindow(win: DayWindow): Uint8Array {
       o += 2;
       const title = truncateUtf8(ev.title, TITLE_BYTES);
       buf[o++] = title.length;
+      buf[o++] = ev.allDay ? 1 : 0; // flags: bit 0 = all_day
       buf.set(title, o);
       o += title.length;
     }
@@ -148,7 +149,13 @@ export function decodeWindow(buf: Uint8Array): DayWindow {
       const startMin = view.getUint16(o, true);
       o += 2;
       const len = buf[o++];
-      events.push({ startMin, title: decoder.decode(buf.subarray(o, o + len)) });
+      const flags = buf[o++];
+      if (flags & ~1) throw new ProtocolError(`day ${d} event ${e} has unknown flags`);
+      events.push({
+        startMin,
+        allDay: (flags & 1) !== 0,
+        title: decoder.decode(buf.subarray(o, o + len)),
+      });
       o += len;
     }
     days.push({ date: cursor, events, signature });

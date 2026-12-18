@@ -120,3 +120,13 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --generate-notes \
             --verify-tag
+
+  # `release: published` never fires for a release made with GITHUB_TOKEN, so the
+  # flasher is rebuilt by calling its workflow instead of listening for the event.
+  flasher:
+    needs: publish
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

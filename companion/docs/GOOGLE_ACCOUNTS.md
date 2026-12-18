@@ -16,40 +16,61 @@ to do in order to put six meetings on an e-ink panel. In-app sign-in grants **on
 read-only calendar scope to one app**, in a browser tab, and the account appears
 nowhere else on the device. The phone's own OS-synced calendars are not read.
 
-A slot can merge several signed-in accounts. Ids are namespaced
-(`google:<account>:<calendar>`, see `src/calendar/ids.ts`); an id left over from the
-days the phone's own calendars were read has no namespace and is dropped on load.
+A slot can merge several signed-in Google and Microsoft accounts. Ids are
+namespaced (`google:<account>:<calendar>` and `microsoft:<account>:<calendar>`, see
+`src/calendar/ids.ts`); an id with no known namespace is dropped on load.
 
 ## Console setup (once)
 
-1. In the Google Cloud console, enable the **Google Calendar API** on the project.
-2. Create an OAuth client, type **Android**:
-   - package name `io.github.timboop.bozo`
-   - SHA-1 `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` — the
-     React Native template's checked-in debug keystore, which signs **both** the
-     debug and the release build here (see `tools/release.sh`). It lives at
-     `android/app/debug.keystore` (written by `expo prebuild`), **not** at
-     `~/.android/debug.keystore`, which this project never uses:
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a
+   project (project dropdown at the top → **New Project** → give it a name like
+   `bozo` → **Create**).
+2. Enable the Calendar API: **APIs & Services → Library** → search for **Google
+   Calendar API** → **Enable**.
+3. Configure the OAuth consent screen: **APIs & Services → OAuth consent screen**
+   (this opens **Google Auth platform**) → **Get started**. Set **App name** to
+   `bozo`, pick your **User support email**, choose **External** for the audience,
+   enter a **Contact Information** email, and click **Create**.
+   - Open **Branding**. For a personal-use app Google requires these fields even
+     though they aren't marked with an asterisk: **Application home page** (your
+     own domain or a placeholder such as `https://example.com`), **Application
+     privacy policy link** (same), and **Authorized domains** (add the matching
+     domain, e.g. `example.com`). Leave **App logo** and **Application terms of
+     service link** blank and click **Save**.
+   - Open **Data Access** → **Add or remove scopes**, paste
+     `https://www.googleapis.com/auth/calendar.readonly`, tick it, click
+     **Update**, then **Save**.
+   - Open **Audience** and click **Publish app** → **Push to production** so the
+     publishing status reads **In production**. If it stays in **Testing**, Google
+     expires your sign-in token after 7 days and the display quietly stops
+     updating (the app shows **Sign-in needed** on the account row).
+4. Create the Android OAuth client: **APIs & Services → Credentials** → **+ Create
+   credentials** → **OAuth client ID**, **Application type = Android**.
+   - Package name: `io.github.timboop.bozo`
+   - SHA-1: generate your own (Google requires every Cloud project to have a
+     unique SHA-1):
      ```bash
-     keytool -list -v -keystore android/app/debug.keystore -storepass android
+     openssl rand -hex 20 | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'
      ```
-     Registering the wrong fingerprint fails at the browser, as `invalid_request`
-     or a developer error — not at build time.
-3. On that client, open **Advanced settings** and tick **Enable Custom URI Scheme**.
-   New Android clients ship with it off, and without it Google refuses the request
-   before any account chooser appears — `Error 400: invalid_request`, detail
-   "Custom URI scheme is not enabled for your Android client". Our redirect is a
-   custom scheme, so this is not optional.
-4. Paste the client id into the app: **Set up calendars → Add a Google account →
-   Google client id**, then Save. It is stored on the device, not built in, so this
-   project ships no one's Cloud project and each person brings their own. There is no
-   client secret — an Android client has none, and PKCE is what proves the exchange.
-5. On the OAuth consent screen, add the scope
-   `https://www.googleapis.com/auth/calendar.readonly`.
-6. `npm run release` — a new native module (`expo-web-browser`,
-   `expo-secure-store`) and a redirect scheme mean a rebuild, not a reload. The script
-   refuses to build if a client id has somehow been baked in; there is no env var for
-   one any more.
+     It outputs 20 colon-separated hex pairs looking something like
+     `A1:B2:C3:...:F0`. Paste that into the SHA-1 field.
+   - Expand **Advanced settings** and tick **Enable Custom URI Scheme** *(required
+     so the browser sign-in can redirect back to the app)*. Without it Google
+     refuses the request before any account chooser appears — `Error 400:
+     invalid_request`, detail "Custom URI scheme is not enabled for your Android
+     client". Google uses the single-slash redirect
+     `io.github.timboop.bozo:/oauth2redirect` (Microsoft uses two slashes).
+   - Click **Create** and copy the generated **Client ID** (it ends in
+     `.apps.googleusercontent.com`).
+5. Paste the Client ID into the app: **Settings → Calendars → Providers → Google →
+   Client ID**, tap **Save**, then **Sign in with Google**. It is stored on the
+   device, not built in, so this project ships no one's Cloud project and each
+   person brings their own. There is no client secret — an Android client has none,
+   and PKCE is what proves the exchange.
+6. For source builds, `npm run release` is required after native changes (new
+   modules such as `expo-web-browser` or `expo-secure-store`, or a redirect scheme).
+   The script refuses to build if a client id has somehow been baked in; there is no
+   env var for one any more.
 
 ## Where the browser comes back to
 
@@ -78,7 +99,7 @@ Two things that look like bugs and are not:
 **1. "Testing" expires refresh tokens after seven days.** While the consent screen
 is in Testing, Google kills every refresh token weekly. On this device that reads as
 "the display just stopped updating" — the board keeps showing its last synced days
-and nothing anywhere says why, unless you open the Set up calendars screen and see
+and nothing anywhere says why, unless you open the Calendars screen and see
 the account badged. Move the consent screen to **In production** before trusting it.
 Unverified is fine at this scale (a warning screen on first sign-in, a 100-user cap);
 verification is only about publishing to strangers.

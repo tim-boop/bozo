@@ -84,7 +84,7 @@ export type Opcode = (typeof Opcode)[keyof typeof Opcode];
 
 /* Bump when a message layout changes. The firmware rejects a version it does not
  * know rather than mis-parsing it, so an app update can never brick a board. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /* STATUS: the original 10-byte message, the 15-byte one with its appended
  * board-state tail, and the current 16-byte one that adds the firmware patch
@@ -95,8 +95,6 @@ export const STATUS_HEAD_BYTES = 10;
 export const STATUS_TAIL_BYTES = 15;
 export const STATUS_BYTES = 16;
 
-/* Sentinel start time for an all-day event. The firmware model has no all-day
- * concept (model::CalendarEvent is start_min + title), so the phone flattens
- * all-day events to 00:00 and they sort first. Documented deliberately: adding a
- * real all-day flag is a version-2 change on BOTH sides, not a phone-only one. */
+/* Sort key for an all-day event: 00:00 so day-long events stay at the top. The
+ * explicit allDay flag distinguishes them from a timed midnight event. */
 export const ALL_DAY_START_MIN = 0;

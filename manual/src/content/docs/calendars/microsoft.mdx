@@ -1,0 +1,147 @@
+---
+title: Microsoft Calendar
+description: Connect Outlook.com or Microsoft 365 calendars with your own Microsoft Entra app registration.
+---
+
+Microsoft calendars (Outlook.com, Hotmail, Live, and Microsoft 365 work or
+school) are the second signed-in provider alongside Google. The app reads them
+straight from Microsoft Graph, read-only, and signs in with your own Microsoft
+Entra app registration.
+
+## What you need
+
+You need two things, and they can use the same Microsoft account:
+
+1. **A Microsoft calendar account.** Any Outlook.com, Hotmail, Live, or
+   work/school Microsoft 365 account works. If you don't have one, create a
+   free account at [signup.live.com](https://signup.live.com/).
+2. **A Microsoft Entra directory (tenant) to hold the app registration.** A
+   personal Microsoft account doesn't have one by default. Creating a free Azure
+   account with your personal account creates a **Default Directory** tenant; no
+   paid resources or subscriptions are needed for an app registration.
+
+You do **not** need a work account, an admin, a client secret, or a paid
+Microsoft 365 subscription.
+
+## 1. Get a directory for the app registration
+
+If you already have a Microsoft Entra tenant (from another Azure account, a work
+account, or a Microsoft 365 Developer Program sandbox), skip to step 2 and use
+that tenant. Otherwise, create a free Azure account for a Default Directory:
+
+1. Open an **InPrivate/incognito** browser window so an existing Microsoft
+   Services session isn't reused.
+2. Go to [azure.microsoft.com/free](https://azure.microsoft.com/free/) and choose
+   **Start free** / **Try Azure for free**.
+3. Sign in with your personal Microsoft account and complete the sign-up.
+   Microsoft may ask for a phone number and a card to verify identity; you do
+   not need to create or pay for any resources.
+4. When sign-up finishes, your account has a tenant called **Default Directory**
+   and you are its global administrator.
+5. Open [entra.microsoft.com](https://entra.microsoft.com/). In the top-right
+   account/directory menu, switch from **Microsoft Services** to **Default
+   Directory**.
+6. Open **Entra ID → App registrations**. If the browser still shows the
+   Microsoft Services error, sign out completely or retry in a fresh InPrivate
+   window and pick **Default Directory** explicitly.
+
+## 2. Register the application
+
+1. In the Microsoft Entra admin center (`entra.microsoft.com`), go to **Entra ID
+   → App registrations** and choose **New registration**.
+2. **Name:** enter something like `Bozo`.
+3. **Supported account types:** choose **Any Entra ID Tenant + Personal
+   Microsoft accounts**. Do **not** choose **Multiple Entra ID tenants**, which
+   excludes personal Outlook.com accounts. This option is what lets the app use
+   the `common` endpoint for both personal and work/school accounts.
+4. **Redirect URI:** change the platform dropdown from **Web** to
+   **Public client/native (mobile & desktop)** (the dropdown may truncate this
+   to `Public client/native (mobile …).` Then enter exactly:
+
+   ```text
+   io.github.timboop.bozo://oauth2redirect
+   ```
+
+5. Leave **Service management reference (optional)** blank.
+6. Scroll down below the fold and click **Register**.
+
+## 3. Configure Authentication
+
+Open **Authentication (Preview)** in the left menu. The new page has three tabs:
+
+- **Redirect URI configuration:** confirm
+  `io.github.timboop.bozo://oauth2redirect` is listed under **Public
+  client/native (mobile & desktop)** / **Mobile and desktop applications**.
+- **Supported accounts:** confirm the dropdown reads **Any Entra ID Tenant +
+  Personal Microsoft accounts**.
+- **Settings:** find **Allow public client flows** and set it to **Enabled**.
+  This is required because the app is a public client with no secret.
+
+Leave the other toggles (**Enable Live SDK support**, **App instance property
+lock**) at their defaults. Do **not** create a client secret. The app uses
+authorization code + PKCE, and a secret shipped in an apk would not be secret
+anyway.
+
+## 4. Copy the Application (client) ID
+
+On **Overview**, copy the **Application (client) ID**, a GUID such as
+`11111111-2222-3333-4444-555555555555`.
+
+## 5. Add the API permissions
+
+1. Open **API permissions** in the left menu. You normally see **Microsoft Graph
+   (1)**: `User.Read` (delegated, admin consent required: no).
+2. Click **+ Add a permission → Microsoft Graph → Delegated permissions**.
+3. Search for `Calendars.Read`, tick **Calendars.Read** (not
+   `Calendars.ReadWrite`), and click **Add permissions**.
+4. Confirm the list now shows **Microsoft Graph (2)**:
+   - `Calendars.Read` (delegated): **Read user calendars**. Admin consent required: no.
+   - `User.Read` (delegated): **Sign in and read user profile**. Admin consent required: no.
+
+## 6. Sign in from the companion app
+
+The app's setup page is under **Settings → Calendars → Providers → Microsoft**.
+The Microsoft row shows `Connected`, `Not set up`, `Not connected`, or
+`Sign-in needed`.
+
+1. Open **Settings → Calendars** and tap **Microsoft** under **Providers**.
+2. Paste the **Application (client) ID** into the **Account ID** field. The note
+   says: “Sign-in uses your own Microsoft Entra app registration, not the app
+   author’s.”
+3. Tap **Save**, then **Sign in with Microsoft**.
+4. A browser Custom Tab opens Microsoft's sign-in and consent page. Sign in
+   with the Outlook.com or work/school account whose calendar you want, and
+   approve the read-only requests. The app asks for `openid`, `profile`, `email`,
+   `offline_access`, `User.Read` and `Calendars.Read`.
+5. Open **Slots** and tick the Microsoft calendars (and Google calendars, if
+   signed in) into the slot you want. Rows are labelled `Google · account` or
+   `Microsoft · account`, and one slot can mix both providers.
+
+To change the Application (client) ID later, go back to **Settings → Calendars →
+Providers → Microsoft**, edit **Account ID**, tap **Save**, and sign in again if
+needed.
+
+## What can block work or school accounts
+
+- **Tenant restrictions.** Some organisations restrict which apps or tenants can
+  read calendars, block external OAuth apps entirely, or require an app to be
+  assigned to the user (`AADSTS50105`). If your admin agrees to approve it, have
+  them register the app in the company tenant as well (using the same settings,
+  including multitenant + personal accounts, since the app uses `common`) and
+  give you that tenant-owned Application (client) ID.
+
+## Refresh tokens and “Sign-in needed”
+
+Refresh tokens expire after prolonged inactivity (commonly about 90 days,
+depending on tenant policy) or can be invalidated by a password change,
+revocation, or Conditional Access policy. When that happens, the account row
+shows **Sign-in needed** and the board keeps using its cached days until you
+sign in again.
+
+## What sign-out does
+
+Signing out deletes the refresh token from the Keystore, drops the account's
+cached days, and prunes its calendars from every slot. It does **not** revoke the
+grant on Microsoft's side. Revoke the app's access at
+[account.microsoft.com/privacy/app-access](https://account.microsoft.com/privacy/app-access)
+(personal) or ask your organisation's admin (work/school) if you want that too.

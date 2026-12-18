@@ -26,7 +26,7 @@ code:
 | `app/index.tsx` | card, avatar, badge, progress, separator, tabs, dropdown-menu, button, icon, text |
 | `app/slots.tsx` | card, switch, input, label, checkbox, separator, text |
 | `app/settings/index.tsx` | card, text (via settings-row) |
-| `app/settings/accounts.tsx` | card, badge, button, alert-dialog, input, label, text |
+| `app/settings/accounts/*` | card, settings-row, badge, button, alert-dialog, input, icon, text |
 | `app/settings/display.tsx` | card, badge, button, alert-dialog, input, label, separator, skeleton, icon, text |
 | `app/settings/transcription.tsx` | card, badge, button, alert-dialog, progress, radio-group, icon, text |
 | `app/settings/appearance.tsx` | toggle-group, text |

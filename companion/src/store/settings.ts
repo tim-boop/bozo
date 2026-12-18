@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { MAX_SLOTS, PHONE_NAME_BYTES, SLOT_NAME_BYTES } from '../protocol/constants.ts';
-import { isGoogleCalendarId } from '../calendar/ids.ts';
+import { isCalendarId } from '../calendar/ids.ts';
 
 /* What to call this phone when the user hasn't named it.
  *
@@ -38,7 +38,7 @@ export function phoneNameForWire(name: string | null | undefined): string {
 export interface SlotConfig {
   /** What the panel spine shows. Truncated to SLOT_NAME_BYTES on the wire. */
   name: string;
-  /** Signed-in Google calendars this slot merges. Empty means it sends nothing. */
+  /** Signed-in Google/Microsoft calendars this slot merges. Empty sends nothing. */
   calendarIds: string[];
   enabled: boolean;
 }
@@ -112,7 +112,7 @@ function normalise(raw: Partial<Settings>): Settings {
     const s = raw.slots?.[i];
     slots.push({
       name: trimName(s?.name ?? DEFAULT_SETTINGS.slots[i].name),
-      calendarIds: Array.isArray(s?.calendarIds) ? s!.calendarIds.filter(isGoogleCalendarId) : [],
+      calendarIds: Array.isArray(s?.calendarIds) ? s!.calendarIds.filter(isCalendarId) : [],
       enabled: s?.enabled ?? DEFAULT_SETTINGS.slots[i].enabled,
     });
   }

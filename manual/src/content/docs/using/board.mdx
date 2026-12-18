@@ -1,0 +1,39 @@
+---
+title: The board
+description: Buttons, control layers, slots and sleeping behaviour.
+---
+
+The board is a 200 × 200 e-paper panel with two side buttons. It shows one day
+of events at a time and pages through days with the buttons.
+
+## The buttons
+
+With the screen facing you and the buttons on the right edge:
+
+| Button | What it does |
+| --- | --- |
+| **Top (`BOOT`, sun)** | **Tap:** previous day, scroll up events, previous slot, or toggle pairing. **Hold (~1s):** cycle the control layer `DAY` → `EVT` → `SRC` → `BLUETOOTH`. |
+| **Bottom (`PWR`, power)** | **Tap:** next day, scroll down events, next slot, or toggle pairing. **Press:** wake from deep sleep (the waking press is swallowed, so it does not also page). **Hold (~0.5s):** record a voice note; release to stop, or let the 10-second limit stop it. |
+| **Both together** | **Hold (~1.5s):** power off the board. |
+
+## Control layers
+
+Holding the top button cycles the bottom-left mode flag:
+
+- **`DAY`**: page through days and scroll events within a day.
+- **`EVT`**: move through events.
+- **`SRC`**: switch between the configured calendar slots.
+- **`BLUETOOTH`**: shows the pairing state and the connected phone's label.
+
+## Sleeping and waking
+
+The board sleeps between wakes. A timer or an event boundary wakes it just long
+enough for the radio to sync and the panel to repaint, then it goes back to
+sleep. Keeping the board paired with the companion app and exempting bozo from
+Android battery optimisation is what keeps those background syncs reliable.
+
+## Slots
+
+Up to two calendar slots are configured in the companion app's **Slots** tab.
+Each slot can merge several calendars, from either Google or Microsoft, into one
+stream. When a slot has no calendars, the next available slot is shown.

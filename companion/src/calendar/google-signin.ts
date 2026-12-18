@@ -29,7 +29,7 @@ import {
 import { GOOGLE_REDIRECT_URI } from './google-config.ts';
 import { loadGoogleClientId } from '../store/google-client.ts';
 import { accessTokenFor, dropAccessToken, holdAccessToken } from './google-tokens.ts';
-import { forgetCachedCalendars } from './google-cache.ts';
+import { forgetCachedCalendars } from './day-cache.ts';
 import { googleCalendarId } from './ids.ts';
 import {
   removeAccount,
@@ -76,7 +76,11 @@ export async function signInGoogle(): Promise<SignInResult> {
 
   let result: AuthSession.AuthSessionResult;
   try {
-    result = await request.promptAsync({ authorizationEndpoint: AUTH_ENDPOINT });
+    // Keep the Custom Tab in recents; otherwise Android finishes it on app switch.
+    result = await request.promptAsync(
+      { authorizationEndpoint: AUTH_ENDPOINT },
+      { showInRecents: true, createTask: true }
+    );
   } catch (err) {
     return { ok: false, cancelled: false, message: message(err) };
   }
@@ -114,12 +118,13 @@ export async function signInGoogle(): Promise<SignInResult> {
     const identity = await fetchIdentity(tokens.accessToken);
     const calendars = await fetchCalendarList(tokens.accessToken);
 
-    await saveRefreshToken(identity.id, tokens.refreshToken);
+    await saveRefreshToken('google', identity.id, tokens.refreshToken);
     dropAccessToken(identity.id);
     holdAccessToken(identity.id, tokens);
 
     const list = await upsertAccount({
       id: identity.id,
+      provider: 'google',
       email: identity.email,
       calendars: calendars.map((c) => ({
         id: c.id,
@@ -130,7 +135,7 @@ export async function signInGoogle(): Promise<SignInResult> {
       calendarsAt: Date.now(),
       authError: null,
     });
-    const account = list.find((a) => a.id === identity.id);
+    const account = list.find((a) => a.provider === 'google' && a.id === identity.id);
     if (!account) return { ok: false, cancelled: false, message: 'Could not save the account.' };
     return { ok: true, account };
   } catch (err) {
@@ -144,6 +149,7 @@ export async function refreshAccountCalendars(account: GoogleAccount): Promise<G
   const calendars = await fetchCalendarList(token);
   return upsertAccount({
     ...account,
+    provider: 'google',
     calendars: calendars.map((c) => ({
       id: c.id,
       title: c.title,
@@ -161,8 +167,12 @@ export async function refreshAccountCalendars(account: GoogleAccount): Promise<G
  * had done it when we had not would be worse than not doing it. */
 export async function signOutGoogle(account: GoogleAccount): Promise<GoogleAccount[]> {
   dropAccessToken(account.id);
-  await forgetCachedCalendars(account.calendars.map((c) => c.id));
-  return removeAccount(account.id);
+  // Namespaced keys plus legacy bare-id keys from before provider namespacing.
+  await forgetCachedCalendars([
+    ...account.calendars.map((c) => googleCalendarId(account.id, c.id)),
+    ...account.calendars.map((c) => c.id),
+  ]);
+  return removeAccount('google', account.id);
 }
 
 /** Every slot id that belongs to this account - what a sign-out must prune from
